@@ -1,0 +1,7 @@
+{ "exceptions": [
+  {"ids": [8203429], "files": "data/addon/ForeverUI/Templates.lua", "reason": "texture file names (interface\\ForeverUI\\unknown\\<number>), not identifiers"},
+  {"ids": [8203429, 8216674], "files": "data/addon/ForeverUI/UIAtlas_01_character_select.lua", "reason": "texture file names (interface\\ForeverUI\\unknown\\<number>), not identifiers"},
+  {"ids": [8183023, 8203429, 8203433, 8216674], "files": "data/addon/ForeverUI/UIAtlas_02_character_create.lua", "reason": "texture file names (interface\\ForeverUI\\unknown\\<number>), not identifiers"},
+  {"ids": [8203433], "files": "data/addon/ForeverUI/UIAtlas_06_extras.lua", "reason": "texture file names (interface\\ForeverUI\\unknown\\<number>), not identifiers"},
+  {"ids": [8183023, 8203429, 8203433], "files": "data/glue/Interface/GlueXML/ForeverUIGlueAtlas.lua", "reason": "texture file names (interface\\ForeverUI\\unknown\\<number>), not identifiers"}
+] }
