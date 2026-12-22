@@ -296,7 +296,12 @@ local function buildFrame(book)
 	portrait:SetHeight(G.portraitSide)
 	portrait:SetPoint("TOPLEFT", book, "TOPLEFT", G.portraitX, G.portraitY)
 	local _, className = UnitClass("player")
-	portrait:SetTexture(PORTRAIT .. string.lower(className or "warrior"))
+	if ForeverUI.IsBaseClass(className) then
+		portrait:SetTexture(PORTRAIT .. string.lower(className))
+	else
+		-- a server class (CoA): the round slot takes the player's portrait
+		if SetPortraitTexture then SetPortraitTexture(portrait, "player") end
+	end
 	book.portrait = portrait
 
 	local banner = CreateFrame("Frame", nil, book)
@@ -1391,7 +1396,15 @@ local function placeBackground(tabs)
 	for _, t in ipairs(className.textures) do t:Hide() end
 	local _, token = UnitClass(T.inspection or "player")
 	-- Portrait: the class shown (the inspected unit's during inspection)
-	T.book.portrait:SetTexture(PORTRAIT .. string.lower(token or "warrior"))
+	if ForeverUI.IsBaseClass(token) then
+		T.book.portrait:SetTexture(PORTRAIT .. string.lower(token))
+		T.book.portrait:SetTexCoord(0, 1, 0, 1)
+	else
+		-- a server class (an inspected CoA player): its icon or portrait; no class art behind
+		if SetPortraitTexture then SetPortraitTexture(T.book.portrait, T.inspection or "player") end
+		T.book.portrait:SetTexCoord(0, 1, 0, 1)
+		return
+	end
 	-- One background per tree: death knights (the middle third of each modern image), and
 	-- inspection (the tree's own third of the class art, cropped on each side like its column)
 	local dk = token == "DEATHKNIGHT"

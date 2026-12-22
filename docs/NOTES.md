@@ -1407,6 +1407,21 @@ mangeait les clics dans les coins vides autour de l'anneau et à gauche de la ba
 zone. Sa souris est coupée ; la carte, la barre, les boutons, le zoom et la molette
 gardent la leur.
 
+#### Classes du serveur (CoA)
+
+Notre art de classe cuit (icône de l'onglet du personnage, icône de la Générale du
+grimoire, portraits et fonds des talents) n'existe que pour les dix classes de 3.3.5.
+Une classe ajoutée par le serveur a un autre jeton `UnitClass` (`ChrClasses.dbc` du
+client : 12 BARBARIAN, 13 WITCHDOCTOR … 25 CULTIST, 27 SUNCLERIC, 32 SPIRITMAGE) : le
+fichier manquait et l'onglet restait noir. `AtlasUtil.lua` donne le repli : l'icône
+que CoA montre lui-même (`Interface\Icons\classicon_<jeton>`, présente pour 14 des
+21 classes CoA ; absente pour WITCHHUNTER, STORMBRINGER, CULTIST, SONOFARUGAL, RANGER,
+SUNCLERIC ; la classe 19 n'a pas été lue), sinon le carré de CoA sur la planche de création (`CLASS_ICON_TCOORDS`),
+sinon le portrait du joueur. L'existence du fichier se lit au retour de `SetTexture`
+(1 si chargé). Dans l'onglet, l'icône non masquée fait 36 px : le plus grand carré qui
+tienne dans l'ouverture du masque (44 x 42, coins arrondis). Les fenêtres rondes des
+talents (inspection d'un joueur CoA) prennent le portrait, sans fond de classe.
+
 ### 1.13 La page de fabrication
 
 La fiche fait 360 de large (493 chez camelot). Le nom du résultat et les outils

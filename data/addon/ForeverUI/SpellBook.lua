@@ -149,7 +149,12 @@ local function categories()
 		if name then
 			if i == 1 then
 				local _, className = UnitClass("player")
-				icon = CLASS_ICON .. string.lower(className or "warrior")
+				if ForeverUI.IsBaseClass(className) then
+					icon = CLASS_ICON .. string.lower(className)
+				else
+					-- a server class (CoA): its icon, else the client's own for the tab
+					icon = ForeverUI.ServerClassIconFile(className) or icon
+				end
 			end
 			table.insert(list, { name = name, icon = icon, offset = offset, count = count, book = BOOKTYPE_SPELL })
 		end

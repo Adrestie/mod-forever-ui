@@ -155,6 +155,9 @@ local TAB_W, TAB_H = 55, 55       -- 55 x 60 minus 5 transparent px
 -- (TabIcons/). The bake assumes this size and crop.
 local SIDE_TAB_ICON = 50         -- interiorExtent
 local TAB_ICON_X = -3               -- GetIconAnchorOffsetsForTabArt
+-- An unmasked icon (server classes): the largest square inside the mask's opening at the
+-- icon's center, measured on common-sidetab-mask-c60 (alpha >= 240)
+local SERVER_TAB_ICON = 36
 local TAB_PORTRAIT_INSET = 0.03125         -- UpdateIconInterior crop
 
 -- Side tab layers (LargeSideTabButtonTemplate): BACKGROUND common-sidetab, ARTWORK icon,
@@ -1848,6 +1851,10 @@ local function tabIcon(key)
 	end
 	if key == 1 then
 		local _, token = UnitClass("player")
+		if token and not ForeverUI.IsBaseClass(token) then
+			-- a server class (CoA): its icon, else the question mark of an empty macro
+			return ForeverUI.ServerClassIconFile(token) or "Interface\\Icons\\INV_Misc_QuestionMark"
+		end
 		return token and (CLASS_TAB .. token)
 	elseif key == "pvp" then
 		local faction = (UnitFactionGroup and UnitFactionGroup("player")) or "Alliance"
@@ -2139,11 +2146,22 @@ local function layoutTabs(frame)
 	local first = tabs[1]
 	local _, token = UnitClass("player")
 	if first and first.foreverIcon and token then
-		first.foreverIcon:SetTexture(CLASS_TAB .. token)
-		-- Keep the crop: the mask was baked for it
-		first.foreverIcon:SetTexCoord(TAB_PORTRAIT_INSET, 1 - TAB_PORTRAIT_INSET,
-			TAB_PORTRAIT_INSET, 1 - TAB_PORTRAIT_INSET)
-		first.foreverIcon:Show()
+		local image = first.foreverIcon
+		if ForeverUI.IsBaseClass(token) then
+			image:SetWidth(SIDE_TAB_ICON)
+			image:SetHeight(SIDE_TAB_ICON)
+			image:SetTexture(CLASS_TAB .. token)
+			-- Keep the crop: the mask was baked for it
+			image:SetTexCoord(TAB_PORTRAIT_INSET, 1 - TAB_PORTRAIT_INSET,
+				TAB_PORTRAIT_INSET, 1 - TAB_PORTRAIT_INSET)
+		else
+			-- A server class (CoA) has no baked icon: CoA's own, unmasked, so small enough
+			-- for its square to stay inside the tab's opening (44 x 42, rounded)
+			image:SetWidth(SERVER_TAB_ICON)
+			image:SetHeight(SERVER_TAB_ICON)
+			ForeverUI.SetServerClassIcon(image, token, "player", TAB_PORTRAIT_COORD)
+		end
+		image:Show()
 		local text = _G["CharacterFrameTab1Text"]
 		if text then
 			text:Hide()

@@ -15,6 +15,80 @@ end
 
 ForeverUI.AtlasEntry = entry
 
+-- ------------------------------------------------------------------ class art
+-- Our baked class art (tab icons, spellbook and talent portraits, talent backgrounds) exists
+-- for the ten classes of 3.3.5 only. A class added by the server (CoA: BARBARIAN, CULTIST...)
+-- has another UnitClass token: its file is absent and the texture stays empty.
+local BASE_CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true,
+	DEATHKNIGHT = true, SHAMAN = true, MAGE = true, WARLOCK = true, DRUID = true }
+
+function ForeverUI.IsBaseClass(token)
+	return token ~= nil and BASE_CLASSES[token] == true
+end
+
+-- Whether the client has a texture file: 3.3.5's SetTexture returns 1 when the file loaded.
+local probe
+local exists = {}
+function ForeverUI.TextureExists(path)
+	if not path then
+		return false
+	end
+	if exists[path] == nil then
+		probe = probe or UIParent:CreateTexture(nil, "BACKGROUND")
+		probe:Hide()
+		exists[path] = probe:SetTexture(path) and true or false
+		probe:SetTexture(nil)
+	end
+	return exists[path]
+end
+
+-- CoA's own class icon: CoA shows Interface\Icons\classicon_<token> (its globalfunctions,
+-- spelllistitem); some classes have none in the client, then CoA's CLASS_ICON_TCOORDS square on
+-- the character creation sheet. Returns file and texcoords, or nil.
+local CLASS_SHEET = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+function ForeverUI.ServerClassIcon(token)
+	if not token then
+		return nil
+	end
+	local icon = "Interface\\Icons\\classicon_" .. string.lower(token)
+	if ForeverUI.TextureExists(icon) then
+		return icon, 0.07, 0.93, 0.07, 0.93   -- the icon's dark border cropped
+	end
+	local c = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[token]
+	if c and c[1] and c[2] and c[3] and c[4] then
+		return CLASS_SHEET, c[1], c[2], c[3], c[4]
+	end
+	return nil
+end
+
+-- The icon file alone (for a macro or a spell tab, which take a path): nil when CoA has none.
+function ForeverUI.ServerClassIconFile(token)
+	local file = ForeverUI.ServerClassIcon(token)
+	if file and file ~= CLASS_SHEET then
+		return file
+	end
+	return nil
+end
+
+-- Puts a class picture on a texture for a class without baked art: CoA's icon, else the unit's
+-- portrait (camelot's choice). portraitCoords: crop for the portrait, or nil.
+function ForeverUI.SetServerClassIcon(texture, token, unit, portraitCoords)
+	local file, l, r, t, b = ForeverUI.ServerClassIcon(token)
+	if file then
+		texture:SetTexture(file)
+		texture:SetTexCoord(l, r, t, b)
+		return true
+	end
+	if SetPortraitTexture and unit then
+		SetPortraitTexture(texture, unit)
+		local c = portraitCoords or { 0, 1, 0, 1 }
+		texture:SetTexCoord(c[1], c[2], c[3], c[4])
+		return true
+	end
+	texture:SetTexture(nil)
+	return false
+end
+
 -- Sets a texture to an atlas element. keepSize keeps the current size (when the frame
 -- sets its own dimensions).
 function ForeverUI.SetAtlas(texture, name, keepSize)
