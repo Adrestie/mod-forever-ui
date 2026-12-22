@@ -1382,16 +1382,25 @@ l'anneau, et **sous la zone de souris du cluster** (strate `BACKGROUND` < `LOW`)
 le centre calculé tombe des centaines de pixels en bas à gauche, et le bouton ne
 balayait qu'un petit arc quel que soit le geste.
 
-`Minimap.lua` adopte donc tout `Button` enfant de `Minimap` ou de
-`MinimapBackdrop` qui n'est ni du client (`MiniMap*`, `Minimap*`,
+`Minimap.lua` adopte donc tout `Button` **nommé** enfant de `Minimap` ou de
+`MinimapBackdrop`, ancré sur la carte à 74 unités ou plus de son centre (l'anneau de
+3.3.5 est à 75–80 pour une carte de rayon 70 ; plus près, c'est une épingle de
+GatherMate, TomTom ou HandyNotes, jamais déplacée), qui n'est ni du client (`MiniMap*`, `Minimap*`,
 `TimeManagerClockButton`, `GameTimeFrame`) ni de ForeverUI : échelle du cluster,
 strate du cluster, niveau de l'anneau + 6, posé sur l'anneau (rayon 100) à
 l'angle que demande son propre `SetPoint` (lu dans la géométrie 3.3.5 : carte de
-140, quel que soit le point d'ancrage). Pendant le glisser l'angle est celui du
-curseur ; l'angle lâché est gardé par nom dans `ForeverUIDB.minimapButtons` et
+140, quel que soit le point d'ancrage). Pendant le glisser (bouton gauche enfoncé
+sur lui, ou son `OnDragStart`) l'angle est celui du curseur ; l'angle lâché est gardé par nom dans `ForeverUIDB.minimapButtons` et
 prime ensuite sur la valeur de l'addon. Un bouton créé tard est vu par un coup
 d'œil par seconde (le nombre d'enfants comparé). Un bouton que son addon détache
-sur l'écran (ancré ailleurs que sur `Minimap`) est laissé où il est.
+sur l'écran (ancré ailleurs que sur `Minimap`) est laissé où il est, même avec un
+angle gardé. En combat, un bouton protégé n'est pas touché.
+
+`build()` est rejoué à chaque écran de chargement : ses `SetParent` ne sont faits que
+si le parent change (un `SetParent` au même parent remet le niveau à parent + 1 et
+défaisait la montée de niveaux de `MinimapQuests.lua`), et la strate `LOW` du cluster
+n'est posée qu'une fois. La montée de `MinimapQuests.lua` laisse de côté
+`ForeverUIMinimapContainer`, qui doit rester sous la carte qu'il porte.
 
 ### 1.13 La page de fabrication
 

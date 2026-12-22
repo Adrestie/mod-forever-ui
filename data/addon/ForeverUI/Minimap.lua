@@ -129,6 +129,9 @@ local RING_ITEMS = {
 -- ForeverUIDB.minimapButtons, the addon's own saved value no longer counting here.
 local FOREIGN = {
 	LEVEL = 6,            -- above the ring (MinimapBackdrop)
+	-- a button sits on the 3.3.5 ring (radius 75 to 80 in the map's units, map radius 70);
+	-- nearer, it is a pin on the map (GatherMate, TomTom, HandyNotes): never moved
+	EDGE = 74,
 	SCAN = 1,             -- seconds between two looks for new children
 	-- client and ForeverUI frames: never adopted
 	OWN = { "^MiniMap", "^Minimap", "^ForeverUI", "^TimeManagerClockButton$", "^GameTimeFrame$" },
@@ -189,6 +192,14 @@ end
 
 local M = {}
 ForeverUI.Minimap = M
+
+-- build() runs again on each loading screen: a SetParent to the same parent would put the frame
+-- back at its parent's level + 1 and undo the levels MinimapQuests raised once.
+local function reparent(frame, parent)
+	if frame:GetParent() ~= parent then
+		frame:SetParent(parent)
+	end
+end
 
 -- camelot's hover and press (OnButtonStateChanged): a copy of the button's image in ADD, alpha
 -- 0.1 on hover and 0.2 pressed, hidden otherwise. target: the frame that gets the mouse; host:
@@ -256,7 +267,7 @@ function M.skinClock()
 			suppress(region)
 		end
 	end
-	clock:SetParent(M.cluster)
+	reparent(clock, M.cluster)
 	clock:SetWidth(CLOCK.L)
 	clock:SetHeight(CLOCK.H)
 	clock:ClearAllPoints()
@@ -366,12 +377,14 @@ local function isForeign(frame)
 	if kind ~= "Button" and kind ~= "CheckButton" then
 		return false
 	end
+	-- pins on the map come from pools, mostly without a name; buttons have one
 	local name = frame:GetName()
-	if name then
-		for _, pattern in ipairs(FOREIGN.OWN) do
-			if name:find(pattern) then
-				return false
-			end
+	if not name then
+		return false
+	end
+	for _, pattern in ipairs(FOREIGN.OWN) do
+		if name:find(pattern) then
+			return false
 		end
 	end
 	return true
@@ -424,50 +437,69 @@ local function askedAngle(button, point, relative, relativePoint, x, y)
 	if cx == 0 and cy == 0 then
 		return nil
 	end
-	return math.deg(atan2(cy, cx))
+	return math.deg(atan2(cy, cx)), math.sqrt(cx * cx + cy * cy)
 end
 
-local function placeForeign(button, point, relative, relativePoint, x, y)
-	if placing or not M.map then
-		return
-	end
-	local angle
-	if button.foreverDragging then
-		angle = cursorAngle()
-	end
-	local name = button:GetName()
-	if not angle and name then
-		angle = savedAngles()[name]
-	end
-	if not angle then
-		if point then
-			angle = askedAngle(button, point, relative, relativePoint, x, y)
-		else
-			local p, r, rp, ox, oy = button:GetPoint(1)
-			angle = askedAngle(button, p, r, rp, ox, oy)
-		end
-	end
-	if not angle then
-		return          -- placed elsewhere by its addon (e.g. detached on the screen): left there
-	end
-	button.foreverAngle = angle
-	placing = true
-	placeOnRing(button, M.map, angle)
-	placing = false
-end
-
--- Scale, strata and level of the cluster's buttons, set again at each look: their addon or
--- the quest layer may change them.
+-- Scale, strata and level of the cluster's buttons, set again each time it is placed: their
+-- addon or the quest layer may change them.
 local function fitForeign(button)
 	local cluster, parent = M.cluster, button:GetParent()
 	local ps = parent and parent:GetEffectiveScale()
 	if ps and ps > 0 then
 		button:SetScale(cluster:GetEffectiveScale() / ps)
 	end
-	button:SetFrameStrata(cluster:GetFrameStrata())
+	if button:GetFrameStrata() ~= cluster:GetFrameStrata() then
+		button:SetFrameStrata(cluster:GetFrameStrata())
+	end
 	local backdrop = _G["MinimapBackdrop"]
 	button:SetFrameLevel((backdrop and backdrop:GetFrameLevel() or button:GetFrameLevel())
 		+ FOREIGN.LEVEL)
+end
+
+-- End of a drag: the angle where the button was dropped is kept by name.
+local function finishDrag(button)
+	button.foreverDragging = nil
+	local name = button:GetName()
+	if name and button.foreverAngle then
+		savedAngles()[name] = button.foreverAngle
+	end
+end
+
+-- Called after each SetPoint of the button (its addon's), and at each look.
+local function placeForeign(button, point, relative, relativePoint, x, y)
+	if placing or not M.map or not M.cluster then
+		return
+	end
+	if InCombatLockdown() and button.IsProtected and button:IsProtected() then
+		return
+	end
+	if not point then
+		point, relative, relativePoint, x, y = button:GetPoint(1)
+	end
+	local angle, distance = askedAngle(button, point, relative, relativePoint, x, y)
+	if not angle or distance < FOREIGN.EDGE then
+		-- placed elsewhere by its addon (detached on the screen, in a button bag), or a pin on
+		-- the map: left there
+		return
+	end
+	-- Dragging: decided from the mouse, not only from the drag scripts (an addon that sets its
+	-- scripts again drops our hooks)
+	local down = IsMouseButtonDown and IsMouseButtonDown("LeftButton")
+	if button.foreverDragging and not down then
+		finishDrag(button)
+	end
+	if button.foreverDragging or (down and button:IsMouseOver()) then
+		button.foreverDragging = true
+		angle = cursorAngle() or angle
+	else
+		local name = button:GetName()
+		angle = (name and savedAngles()[name]) or angle
+	end
+	button.foreverAngle = angle
+	fitForeign(button)
+	placing = true
+	placeOnRing(button, M.map, angle)
+	placing = false
 end
 
 local function adopt(button)
@@ -476,20 +508,14 @@ local function adopt(button)
 		hooksecurefunc(button, "SetPoint", placeForeign)
 		button:HookScript("OnDragStart", function(self) self.foreverDragging = true end)
 		local function drop(self)
-			if not self.foreverDragging then
-				return
-			end
-			self.foreverDragging = nil
-			local name = self:GetName()
-			if name and self.foreverAngle then
-				savedAngles()[name] = self.foreverAngle
+			if self.foreverDragging then
+				finishDrag(self)
 			end
 		end
 		button:HookScript("OnDragStop", drop)
 		button:HookScript("OnMouseUp", drop)
 		button:HookScript("OnHide", drop)
 	end
-	fitForeign(button)
 	placeForeign(button)
 end
 
@@ -559,7 +585,11 @@ local function build()
 	-- 1. Cluster: same mouse margins as 3.3.5, new size.
 	cluster:SetWidth(CLUSTER_W)
 	cluster:SetHeight(CLUSTER_H)
-	cluster:SetFrameStrata("LOW")
+	-- set once: SetFrameStrata on a parent re-applies to all its children, the zoom hit area
+	-- (BACKGROUND) included
+	if cluster:GetFrameStrata() ~= "LOW" then
+		cluster:SetFrameStrata("LOW")
+	end
 	cluster:SetHitRectInsets(MOUSE_MARGINS[1], MOUSE_MARGINS[2],
 		MOUSE_MARGINS[3], MOUSE_MARGINS[4])
 
@@ -576,7 +606,7 @@ local function build()
 	container:ClearAllPoints()
 	container:SetPoint("TOP", cluster, "TOP", CONTAINER_X, CONTAINER_Y)
 
-	map:SetParent(container)
+	reparent(map, container)
 	map:ClearAllPoints()
 	map:SetPoint("CENTER", container, "CENTER", 0, 0)
 	map:SetMaskTexture(MASK_PATH)
@@ -625,7 +655,7 @@ local function build()
 
 	local zoneButton = _G["MinimapZoneTextButton"]
 	if zoneButton then
-		zoneButton:SetParent(cluster)
+		reparent(zoneButton, cluster)
 		-- the button is the bar (camelot: the bar's image is the button's StateTexture)
 		zoneButton:ClearAllPoints()
 		zoneButton:SetAllPoints(bar)
@@ -653,7 +683,7 @@ local function build()
 	-- 5. Tracking: the client frame stays (it opens the tracking menu), only reskinned.
 	local tracking = _G["MiniMapTracking"]
 	if tracking then
-		tracking:SetParent(cluster)
+		reparent(tracking, cluster)
 		tracking:SetWidth(TRACKING_SIDE)
 		tracking:SetHeight(TRACKING_SIDE)
 		tracking:ClearAllPoints()
@@ -698,7 +728,7 @@ local function build()
 
 	local mail = _G["MiniMapMailFrame"]
 	if mail then
-		mail:SetParent(rowLine)
+		reparent(mail, rowLine)
 		mail:SetWidth(MAIL_W)
 		mail:SetHeight(MAIL_H)
 		mail:ClearAllPoints()
@@ -834,7 +864,7 @@ local function build()
 	-- 9. Instance difficulty (camelot removes it; kept), under the bar's right end.
 	local difficulty = _G["MiniMapInstanceDifficulty"]
 	if difficulty then
-		difficulty:SetParent(cluster)
+		reparent(difficulty, cluster)
 		difficulty:ClearAllPoints()
 		difficulty:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", DIFFICULTY_X, DIFFICULTY_Y)
 	end
@@ -842,7 +872,7 @@ local function build()
 	-- 10. Calendar, right of the bar.
 	local calendar = _G["GameTimeFrame"]
 	if calendar then
-		calendar:SetParent(cluster)
+		reparent(calendar, cluster)
 		calendar:SetWidth(CALENDAR.L)
 		calendar:SetHeight(CALENDAR.H)
 		calendar:ClearAllPoints()
@@ -888,7 +918,7 @@ local function build()
 	for _, item in ipairs(RING_ITEMS) do
 		local button = _G[item.name]
 		if button then
-			button:SetParent(background)
+			reparent(button, background)
 			placeOnRing(button, map, item.angle)
 		end
 	end

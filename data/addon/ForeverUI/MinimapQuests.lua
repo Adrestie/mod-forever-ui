@@ -184,8 +184,11 @@ local function build()
 		local function walk(f)
 			for _, c in ipairs({ f:GetChildren() }) do
 				if c ~= holder then
-					-- the minimap itself stays: the quest layer must stay above it
-					if c ~= Minimap then levels[c] = c:GetFrameLevel() end
+					-- the minimap itself stays: the quest layer must stay above it; so does its
+					-- container (Minimap.lua), which must stay under it
+					if c ~= Minimap and c ~= _G["ForeverUIMinimapContainer"] then
+						levels[c] = c:GetFrameLevel()
+					end
 					walk(c)
 				end
 			end
