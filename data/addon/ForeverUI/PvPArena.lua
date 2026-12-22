@@ -401,6 +401,18 @@ local function syncClientFrame(id)
 		return
 	end
 	client.team = id
+	-- it is ours while shown: never drawn nor clicked, even if PVPFrame comes back by another
+	-- way (the client's TogglePVPFrame)
+	if not client.foreverMuted then
+		client.foreverMuted = true
+		client:SetAlpha(0)
+		client:EnableMouse(false)
+		for _, child in ipairs({ client:GetChildren() }) do
+			if child.EnableMouse then
+				child:EnableMouse(false)
+			end
+		end
+	end
 	if id then
 		client:Show()
 	else
