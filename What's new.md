@@ -90,6 +90,10 @@ client's language: English, French, German, Spanish and Russian are provided.
 - **PvP**: season, rank badge and the ring filling towards the next rank, honor
   statistics, arena teams with a detail window, and the battlegrounds with their
   rewards and join buttons.
+- **Battleground scoreboard** and its end-of-match screen in the modern style:
+  metal window titled with the map name (the outcome once the match is over),
+  stone band behind the column headers, modern tabs and close button; the
+  client's columns, sorting, AFK report and Leave button are unchanged.
 - **Currency**: every currency by category, with its icon and the client's two
   switches.
 - **Pet**: the pet in 3D, its level, general statistics and resistances.

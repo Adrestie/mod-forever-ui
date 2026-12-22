@@ -113,6 +113,7 @@ NpcDialog.lua
 Trainer.lua
 Taxi.lua
 Stable.lua
+PvPScoreboard.lua
 Socketing.lua
 Dialogs.lua
 TradeSkill.lua
