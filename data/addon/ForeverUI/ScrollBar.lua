@@ -207,6 +207,10 @@ function ForeverUI.CreateScrollBar(name, parent, list)
 	cursor:SetScript("OnMouseUp", function(self)
 		self:SetScript("OnUpdate", nil)
 	end)
+	-- hidden during a drag, it gets no mouse-up: the next show must not follow the mouse
+	cursor:HookScript("OnHide", function(self)
+		self:SetScript("OnUpdate", nil)
+	end)
 
 	-- Clicking the track jumps one page toward the click.
 	track:EnableMouse(true)
