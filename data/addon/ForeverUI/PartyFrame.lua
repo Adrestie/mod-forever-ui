@@ -697,12 +697,14 @@ listener:SetScript("OnEvent", function(self, ev, unit)
 	end
 end)
 
-for _, m in ipairs(G.members) do
-	RegisterUnitWatch(m)
-end
+ForeverUI.OutOfCombat(function()
+	for _, m in ipairs(G.members) do
+		RegisterUnitWatch(m)
+	end
 
--- In a party, not in a raid (ShouldShowPartyFrames)
-RegisterStateDriver(container, "visibility", "[group:raid] hide; [group] show; hide")
+	-- In a party, not in a raid (ShouldShowPartyFrames)
+	RegisterStateDriver(container, "visibility", "[group:raid] hide; [group] show; hide")
 
-G.layout()
+	G.layout()
+end)
 ForeverUI.Layout.Register(container, "partyframe", L.PARTYFRAME_EDIT_LABEL, "TOPLEFT", "TOPLEFT", P.x, P.y)

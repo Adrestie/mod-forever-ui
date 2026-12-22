@@ -8,6 +8,29 @@ ForeverUI = ForeverUI or {}
 -- Disable a client frame. Hiding is not enough: its own code shows it again (page change,
 -- vehicle exit, rune update). So we unregister its events, hide it, and hide it again on
 -- OnShow.
+-- Runs fn now, or at the end of combat when secure frames are locked (a /reload in combat):
+-- the secure setup done at load would be blocked and leave frames half made.
+local combatQueue = {}
+local combatWatcher = CreateFrame("Frame")
+combatWatcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+combatWatcher:SetScript("OnEvent", function()
+	local queue = combatQueue
+	combatQueue = {}
+	for _, fn in ipairs(queue) do
+		fn()
+	end
+end)
+
+ForeverUI.OutOfCombatWatcher = combatWatcher
+
+function ForeverUI.OutOfCombat(fn)
+	if InCombatLockdown() then
+		combatQueue[#combatQueue + 1] = fn
+	else
+		fn()
+	end
+end
+
 function ForeverUI.Suppress(frame)
 	if not frame or frame.foreverSuppressed then
 		return

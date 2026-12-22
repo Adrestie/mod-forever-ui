@@ -710,7 +710,9 @@ timer:SetScript("OnUpdate", function(self, elapsed)
 end)
 R.timer = timer
 
-createButtons()
-RegisterStateDriver(container, "visibility", "[group:raid] show; hide")
-R.layout()
+ForeverUI.OutOfCombat(function()
+	createButtons()
+	RegisterStateDriver(container, "visibility", "[group:raid] show; hide")
+	R.layout()
+end)
 ForeverUI.Layout.Register(container, "raidframe", L.RAIDFRAME_EDIT_LABEL, "TOPLEFT", "TOPLEFT", P.x, P.y)

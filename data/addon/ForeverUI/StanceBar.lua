@@ -60,6 +60,17 @@ local function applySkin(button)
 	if not button or button.foreverSkinned then
 		return
 	end
+	-- a secure button is not resized in combat: skinned once combat ends
+	if InCombatLockdown() and button.IsProtected and button:IsProtected() then
+		if not button.foreverSkinPending then
+			button.foreverSkinPending = true
+			ForeverUI.OutOfCombat(function()
+				button.foreverSkinPending = nil
+				applySkin(button)
+			end)
+		end
+		return
+	end
 
 	local name = button:GetName()
 	button:SetWidth(SIZE)
