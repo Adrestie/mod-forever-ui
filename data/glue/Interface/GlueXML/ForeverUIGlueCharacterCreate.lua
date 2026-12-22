@@ -116,10 +116,14 @@ end
 -- PlayGlueAmbience(nil) raises "Usage" and the rest of CharacterCreate_OnShow is lost. A race
 -- without an ambience of its own takes the scene of a close race (the client has scenes for
 -- Human, Orc, Dwarf, NightElf, Scourge, Tauren, BloodElf, Draenei: gnomes and trolls use
--- Dwarf and Orc), any other one its faction's. The tables only answer for names they lack:
--- their own entries win (CharModelGlowInfo.GOBLIN, set by another archive, stays).
+-- Dwarf and Orc), any other one its faction's. A close race of the other faction than the
+-- race's real one (read in the game) gives way to the faction's scene: Alliance Human, Horde
+-- Orc. The tables only answer for names they lack: their own entries win
+-- (CharModelGlowInfo.GOBLIN, set by another archive, stays).
+-- Vulpera: Alliance on this server (Maitre, 22/12/2026), Horde in the data until the Midnight
+-- thread changes them; at creation and once creation was seen the real faction decides.
 local SCENE_OF = {
-	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "Orc",
+	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "Human",
 	WORGEN = "Human", KULTIRAN = "Human",
 	VOIDELF = "BloodElf", NIGHTBORNE = "BloodElf",
 	LIGHTFORGEDDRAENEI = "Draenei",
@@ -128,23 +132,32 @@ local SCENE_OF = {
 	HIGHMOUNTAINTAUREN = "Tauren",
 	HARRONIR = "NightElf", HARANIR = "NightElf",
 }
+local SCENE_FACTION = {
+	Human = "Alliance", Dwarf = "Alliance", NightElf = "Alliance", Draenei = "Alliance",
+	Orc = "Horde", Scourge = "Horde", Tauren = "Horde", BloodElf = "Horde",
+}
+local FACTION_SCENE = { Alliance = "Human", Horde = "Orc" }
+-- real faction of each race file (upper case), noted at creation (readRaces): GetAvailableRaces
+-- needs the creation screen's character, GetFactionForRace(position) only the race list
+local raceFaction = {}
 local function hasScene(name)
 	return GlueAmbienceTracks and rawget(GlueAmbienceTracks, string.upper(name)) ~= nil
 end
 -- the scene for a name without one: its close race, else the faction of the race chosen at
 -- creation (Pandaren, Dracthyr and unknown races), else Human
 local function sceneFor(name)
-	local close = SCENE_OF[string.upper(name or "")]
-	if close then
+	local key = string.upper(name or "")
+	local close = SCENE_OF[key]
+	-- at creation the scene is the selected race's
+	local faction = raceFaction[key]
+	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
+		local _, selected = GetFactionForRace(GetSelectedRace())
+		faction = FACTION_SCENE[selected or ""] and selected or faction
+	end
+	if close and (not faction or SCENE_FACTION[close] == faction) then
 		return close
 	end
-	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
-		local _, faction = GetFactionForRace(GetSelectedRace())
-		if faction == "Horde" then
-			return "Orc"
-		end
-	end
-	return "Human"
+	return FACTION_SCENE[faction or ""] or "Human"
 end
 for _, t in ipairs({ GlueAmbienceTracks, CharModelFogInfo, RaceLights }) do
 	if type(t) == "table" and not getmetatable(t) then
@@ -942,6 +955,9 @@ local function readRaces()
 		local n = (i + 2) / 3
 		local client = _G["CharacterCreateRaceButton" .. n]
 		local _, faction = GetFactionForRace(n)
+		if t[i + 1] and faction then
+			raceFaction[string.upper(t[i + 1])] = faction
+		end
 		races[n] = {
 			index = n, name = t[i], file = string.upper(t[i + 1] or ""), faction = faction,
 			-- beyond the client's buttons: the availability GetAvailableRaces gives
