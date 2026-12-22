@@ -15,6 +15,36 @@ if G.CREATION_ONLY then
 	G.OnlyWhileShown(CharacterCreate)
 end
 
+-- Room for 31 races, as CoA_Common.lua makes room for its classes: the client's
+-- CharacterCreate.lua lists the races when the screen shows (CharacterCreate_OnShow), never
+-- before, on MAX_RACES buttons of its own. The missing ones are made from its template, under
+-- its own; a higher MAX_RACES set by another module is left as is. With 10 races the client
+-- hides the extra buttons (CharacterCreateEnumerateRaces), so nothing changes on screen.
+local RACE_BUTTONS = 31
+if CharacterCreateRaceButton1 and (MAX_RACES or 0) < RACE_BUTTONS then
+	local parent = CharacterCreateRaceButton1:GetParent()
+	for i = 2, RACE_BUTTONS do
+		if not _G["CharacterCreateRaceButton" .. i] then
+			local b = CreateFrame("CheckButton", "CharacterCreateRaceButton" .. i, parent, "CharacterCreateRaceButtonTemplate")
+			b:SetID(i)
+			-- below the previous one, as the client's own (CharacterCreate.xml)
+			b:SetPoint("TOPLEFT", _G["CharacterCreateRaceButton" .. (i - 1)], "BOTTOMLEFT", 0, -21)
+			b:Hide()
+		end
+	end
+	MAX_RACES = RACE_BUTTONS
+end
+
+-- The client's SetCharacterRace and SetCharacterClass append "|n|n" to GetFlavorText, which
+-- gives nil for a race or class without a description yet: an empty text instead, as
+-- CoA_Common.lua does (the function kept is still called)
+do
+	local flavorText = GetFlavorText
+	function GetFlavorText(tagname, sex)
+		return flavorText(tagname, sex) or ""
+	end
+end
+
 -- Strings missing from 3.3.5 come from G.L (ForeverUIGlueTextes); faction names are the
 -- client's (ALLIANCE, HORDE from GlueStrings)
 local TEXT = {
@@ -48,14 +78,10 @@ local RACE_FILE = {
 }
 local NEUTRAL_RACE = "neutral"
 -- The client's CharacterCreate.lua reads RACE_ICON_TCOORDS[<RACE>_<SEX>] for every race it
--- lists and fails on a race it does not know; for the modern races above, the whole texture
--- (only the client's hidden icons use it). An entry already set is kept.
-if RACE_ICON_TCOORDS then
-	for race in pairs(RACE_FILE) do
-		for _, sex in ipairs({ "_MALE", "_FEMALE" }) do
-			RACE_ICON_TCOORDS[race .. sex] = RACE_ICON_TCOORDS[race .. sex] or { 0, 1, 0, 1 }
-		end
-	end
+-- lists and fails on a race it does not know: a race without an entry gets the whole texture
+-- (only the client's hidden icons use it). Entries already set, or set later, are kept.
+if RACE_ICON_TCOORDS and not getmetatable(RACE_ICON_TCOORDS) then
+	setmetatable(RACE_ICON_TCOORDS, { __index = function() return { 0, 1, 0, 1 } end })
 end
 -- camelot: classLayoutIndices. Classes the server adds (Conquest of Azeroth's) come after these,
 -- in the client's order.
@@ -882,13 +908,20 @@ refresh = function()
 		populate(factionFrameBox, { { "space" }, { "title", TEXT.FACTION[faction] }, { "text", TEXT.LORE[faction] }, { "space" } })
 
 		raceFrameBox.portrait:SetTexture(raceIcon("portrait", selectedRace.file))
-		local rows = { { "space" }, { "title", selectedRace.name }, { "text", TEXT.RACIAL_TRAITS } }
+		local rows = { { "space" }, { "title", selectedRace.name } }
+		-- a race the server adds may have no texts yet: missing lines are left out
 		local i = 1
 		while _G["ABILITY_INFO_" .. selectedRace.file .. i] do
+			if i == 1 then
+				table.insert(rows, { "text", TEXT.RACIAL_TRAITS })
+			end
 			table.insert(rows, { "text", _G["ABILITY_INFO_" .. selectedRace.file .. i] })
 			i = i + 1
 		end
-		table.insert(rows, { "text", GetFlavorText("RACE_INFO_" .. selectedRace.file, sexChoice) })
+		local lore = GetFlavorText("RACE_INFO_" .. selectedRace.file, sexChoice)
+		if lore and lore ~= "" then
+			table.insert(rows, { "text", lore })
+		end
 		table.insert(rows, { "space" })
 		populate(raceFrameBox, rows)
 	end
