@@ -120,10 +120,10 @@ end
 -- race's real one (read in the game) gives way to the faction's scene: Alliance Human, Horde
 -- Orc. The tables only answer for names they lack: their own entries win
 -- (CharModelGlowInfo.GOBLIN, set by another archive, stays).
--- Vulpera: Alliance on this server (Maitre, 22/12/2026), Horde in the data until the Midnight
+-- Vulpera: Alliance on this server, at the night elves (Maitre, 22/12/2026), Horde in the data until the Midnight
 -- thread changes them; at creation and once creation was seen the real faction decides.
 local SCENE_OF = {
-	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "Human",
+	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "NightElf",
 	WORGEN = "Human", KULTIRAN = "Human",
 	VOIDELF = "BloodElf", NIGHTBORNE = "BloodElf",
 	LIGHTFORGEDDRAENEI = "Draenei",
