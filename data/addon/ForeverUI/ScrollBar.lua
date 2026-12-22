@@ -131,6 +131,14 @@ function ForeverUI.CreateScrollBar(name, parent, list)
 
 	-- Moves to offset `to`, clamped. The bar knows only its three numbers, not the list.
 	-- Calls onScroll(offset) when the offset changes.
+	-- A bar faded out by its owner (the chat's) takes no click: the arrows, track and thumb
+	-- stop or start taking the mouse together
+	function bar:SetMouseActive(on)
+		for _, part in ipairs({ self.upArrow, self.downArrow, self.track, self.cursor }) do
+			part:EnableMouse(on and true or false)
+		end
+	end
+
 	function bar:MoveTo(to)
 		local maximum = math.max(0, self.total - self.visibleCount)
 		to = math.max(0, math.min(math.floor(to + 0.5), maximum))

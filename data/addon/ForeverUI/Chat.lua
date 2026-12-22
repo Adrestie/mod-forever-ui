@@ -922,6 +922,9 @@ function C.applySkin(window)
 	bar:SetPoint("TOPLEFT", window, "TOPRIGHT", 0, 0)
 	bar:SetPoint("BOTTOMLEFT", d.backButton, "TOPLEFT", 0, G.barBottom)
 	bar:SetAlpha(0)
+	-- invisible, it would still take the clicks on its strip beside the chat
+	bar:SetMouseActive(false)
+	d.barLive = false
 	bar.onScroll = function(rank) C.scrollTo(window, rank) end
 	d.bar = bar
 	-- Input box: TOPLEFT as in 3.3.5, right edge on the bar's right edge + 8 (camelot: RIGHT on the
@@ -1057,6 +1060,13 @@ engine:SetScript("OnUpdate", function(self, elapsed)
 			-- Not at the bottom, the bar fades in as in FCF_FadeInScrollbar
 			approach(d.bar, barTarget, atBottom and d.barSpeed or G.barAlpha / G.fadeIn, elapsed)
 			approach(d.backButton, returnTarget, math.max(d.returnSpeed, G.returnAlpha / G.returnFadeIn), elapsed)
+			-- the bar takes the mouse only while it can be seen (hovering it lights it: the
+			-- hover test reads its place, not its mouse)
+			local live = d.bar:GetAlpha() > 0.01
+			if live ~= d.barLive then
+				d.barLive = live
+				d.bar:SetMouseActive(live)
+			end
 		end
 	end
 end)
