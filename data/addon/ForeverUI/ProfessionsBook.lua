@@ -352,6 +352,11 @@ local function createSpell(map)
 	local frame = b:CreateTexture(nil, "OVERLAY")
 	atlas(frame, "profession-square-frame", true)
 	frame:SetPoint("CENTER", icon, "CENTER", 0, 0)
+	-- camelot 71542 (Blizzard_ProfessionsBookTemplates.xml): every spell button of the primary
+	-- and secondary professions gets IconBorder, Professions-Slot-Frame over the whole button
+	local border = b:CreateTexture(nil, "OVERLAY")
+	atlas(border, "professions-slot-frame", true)
+	border:SetAllPoints(b)
 	b:SetPushedTexture(BUTTONS .. "UI-Quickslot-Depress")
 	b:SetHighlightTexture(BUTTONS .. "ButtonHilight-Square")
 	b:GetHighlightTexture():SetBlendMode("ADD")
@@ -368,7 +373,7 @@ local function createSpell(map)
 	sub:SetJustifyH("LEFT")
 	sub:SetJustifyV("TOP")
 	sub:SetPoint("TOPLEFT", text, "BOTTOMLEFT", 0, S.sub[3])
-	b.icon, b.frame, b.cooldown, b.text, b.sub = icon, frame, cooldown, text, sub
+	b.icon, b.frame, b.border, b.cooldown, b.text, b.sub = icon, frame, border, cooldown, text, sub
 	b:SetScript("OnEnter", function(self)
 		if not self.slot then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
