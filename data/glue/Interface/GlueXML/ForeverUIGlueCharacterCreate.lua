@@ -418,9 +418,11 @@ local function column(faction)
 	f:SetWidth(168)
 	f:SetHeight(794)
 	local key = string.lower(faction)
-	local bannerTexture = f:CreateTexture(nil, "BACKGROUND")
-	G.PlaceAtlas(bannerTexture, "charactercreate-factionflag-" .. key, true)
-	bannerTexture:SetPoint("TOP", f, "TOP")
+	-- the flag's atlas is cut (top 237, bottom 440): its middle grows with the faction's races
+	f.banner = G.StretchedAtlas(f, "charactercreate-factionflag-" .. key, "BACKGROUND")
+	f.banner.rect:SetWidth(168)
+	f.banner.rect:SetHeight(794)
+	f.banner.rect:SetPoint("TOP", f, "TOP")
 	local logo = f:CreateTexture(nil, "ARTWORK")
 	G.PlaceAtlas(logo, "charactercreate-icon-" .. key, true)
 	logo:SetPoint("TOP", f, "TOP")
@@ -507,6 +509,15 @@ local function arrangeRaces(col, n)
 		end
 	end
 	local perColumn = math.ceil(n / columns)
+	-- camelot's flag (794) holds 6 races 18 apart with its point below them: the same point
+	-- under the last row when there are more
+	local colTop, racesTop = col:GetTop(), col.races:GetTop()
+	if colTop and racesTop then
+		local below = colTop - racesTop
+		local tail = 794 - (below + 6 * RACE_SIZE + 5 * 18)
+		local rows = (perColumn > 0) and (perColumn * size + (perColumn - 1) * gap) or 0
+		col.banner.rect:SetHeight(math.max(794, below + rows + tail))
+	end
 	for i = 1, n do
 		local b = col.buttons[i]
 		b:Resize(size)
