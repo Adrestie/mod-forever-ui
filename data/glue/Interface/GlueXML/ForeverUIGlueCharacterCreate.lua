@@ -9,6 +9,32 @@ local G = ForeverUIGlue
 local L = G.L
 local frame = CharacterCreateFrame
 
+-- The client's CharacterCreate_OnShow stops at the first error (a race it does not know, say),
+-- and the handlers hooked after it would not run: our screen would stay half laid out. It is
+-- run protected, before any hook; its error is still shown, once per message, a frame later.
+do
+	local clientOnShow = CharacterCreate:GetScript("OnShow")
+	if clientOnShow then
+		local shown, pending = {}, nil
+		local reporter = CreateFrame("Frame")
+		reporter:Hide()
+		reporter:SetScript("OnUpdate", function(self)
+			self:Hide()
+			local message = pending
+			pending = nil
+			if message then error(message, 0) end
+		end)
+		CharacterCreate:SetScript("OnShow", function(...)
+			local ok, message = pcall(clientOnShow, ...)
+			if not ok and not shown[tostring(message)] then
+				shown[tostring(message)] = true
+				pending = message
+				reporter:Show()
+			end
+		end)
+	end
+end
+
 -- Creation only (ForeverUIGlueCreation.xml): camelot's scale while this screen is shown; first
 -- of the screen's OnShow handlers, so the others run at that scale
 if G.CREATION_ONLY then
@@ -82,6 +108,67 @@ local NEUTRAL_RACE = "neutral"
 -- (only the client's hidden icons use it). Entries already set, or set later, are kept.
 if RACE_ICON_TCOORDS and not getmetatable(RACE_ICON_TCOORDS) then
 	setmetatable(RACE_ICON_TCOORDS, { __index = function() return { 0, 1, 0, 1 } end })
+end
+
+-- Backgrounds of the races the client has no scene for. GlueParent.lua's SetBackgroundModel
+-- (creation and character list) loads Interface\Glues\Models\UI_<name>\UI_<name>.m2 and reads
+-- GlueAmbienceTracks, CharModelFogInfo, CharModelGlowInfo and RaceLights under <NAME>;
+-- PlayGlueAmbience(nil) raises "Usage" and the rest of CharacterCreate_OnShow is lost. A race
+-- without an ambience of its own takes the scene of a close race (the client has scenes for
+-- Human, Orc, Dwarf, NightElf, Scourge, Tauren, BloodElf, Draenei: gnomes and trolls use
+-- Dwarf and Orc), any other one its faction's. The tables only answer for names they lack:
+-- their own entries win (CharModelGlowInfo.GOBLIN, set by another archive, stays).
+local SCENE_OF = {
+	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "Orc",
+	WORGEN = "Human", KULTIRAN = "Human",
+	VOIDELF = "BloodElf", NIGHTBORNE = "BloodElf",
+	LIGHTFORGEDDRAENEI = "Draenei",
+	DARKIRONDWARF = "Dwarf", EARTHENDWARF = "Dwarf", EARTHEN = "Dwarf",
+	GNOME = "Dwarf", MECHAGNOME = "Dwarf",
+	HIGHMOUNTAINTAUREN = "Tauren",
+	HARRONIR = "NightElf", HARANIR = "NightElf",
+}
+local function hasScene(name)
+	return GlueAmbienceTracks and rawget(GlueAmbienceTracks, string.upper(name)) ~= nil
+end
+-- the scene for a name without one: its close race, else the faction of the race chosen at
+-- creation (Pandaren, Dracthyr and unknown races), else Human
+local function sceneFor(name)
+	local close = SCENE_OF[string.upper(name or "")]
+	if close then
+		return close
+	end
+	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
+		local _, faction = GetFactionForRace(GetSelectedRace())
+		if faction == "Horde" then
+			return "Orc"
+		end
+	end
+	return "Human"
+end
+for _, t in ipairs({ GlueAmbienceTracks, CharModelFogInfo, RaceLights }) do
+	if type(t) == "table" and not getmetatable(t) then
+		setmetatable(t, { __index = function(self, key)
+			if type(key) ~= "string" or hasScene(key) then
+				return nil
+			end
+			return rawget(self, string.upper(sceneFor(key)))
+		end })
+	end
+end
+-- the scene's model, in place of one the client does not have
+for _, setter in ipairs({ "SetCharCustomizeBackground", "SetCharSelectBackground" }) do
+	local set = _G[setter]
+	if set then
+		_G[setter] = function(path, ...)
+			local name = type(path) == "string" and string.match(path, "UI_([%w_]+)%.[mM]2$")
+			if name and not hasScene(name) then
+				local scene = sceneFor(name)
+				path = "Interface\\Glues\\Models\\UI_" .. scene .. "\\UI_" .. scene .. ".m2"
+			end
+			return set(path, ...)
+		end
+	end
 end
 -- camelot: classLayoutIndices. Classes the server adds (Conquest of Azeroth's) come after these,
 -- in the client's order.
