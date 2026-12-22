@@ -454,6 +454,8 @@ local function classButton(i)
 	if not b then
 		b = roundButton(classes, 66, 73, 103, 0.75)
 		b.name = b:CreateFontString(nil, "OVERLAY")
+		-- a font before any text (3.3.5: "Font not set"); arrangeClasses picks the size that fits
+		b.name:SetFontObject(G.Font("GameFontNormalMed2"))
 		b.name:SetWidth(85)
 		b.name:SetHeight(48)
 		b.name:SetJustifyH("CENTER")
