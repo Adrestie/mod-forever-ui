@@ -315,6 +315,8 @@ local function build(frame)
 	chat:SetJustifyH("LEFT")
 	chat:SetFading(false)
 	chat:SetMaxLines(P.keep)
+	-- a frame made from Lua takes no click until told: without it the links did nothing
+	chat:EnableMouse(true)
 	if chat.SetHyperlinksEnabled then chat:SetHyperlinksEnabled(true) end
 	chat:SetScript("OnHyperlinkClick", function(_, link, text, button) SetItemRef(link, text, button) end)
 	chat:EnableMouseWheel(true)
