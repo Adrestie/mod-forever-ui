@@ -137,17 +137,27 @@ local function bestOf(el, fn)
 end
 
 -- ------------------------------------------------------------ Action bars
--- Appends the spell names of action slot `slot` to `names`
+-- Key of one rank of a spell in the bar sets (the plain name is a key too, for the talents)
+local function rankKey(name, rank)
+	return name .. "\001" .. (rank or "")
+end
+
+-- Appends the spells of action slot `slot` to `names`, as { name, rank }
 local function actionNames(slot, names)
 	local t, id, sub, global = GetActionInfo(slot)
 	if t ~= "spell" then return end
-	if global then names[#names + 1] = GetSpellInfo(global) end
+	if global then
+		local n, r = GetSpellInfo(global)
+		if n then names[#names + 1] = { n, r } end
+	end
 	if id then
+		local n, r
 		if sub == BOOKTYPE_SPELL or sub == BOOKTYPE_PET then
-			names[#names + 1] = GetSpellName(id, sub)
+			n, r = GetSpellName(id, sub)
 		else
-			names[#names + 1] = GetSpellInfo(id)
+			n, r = GetSpellInfo(id)
 		end
+		if n then names[#names + 1] = { n, r } end
 	end
 end
 
@@ -164,16 +174,19 @@ local function barsState()
 	for slot = 1, 120 do
 		local names = {}
 		actionNames(slot, names)
-		for _, n in ipairs(names) do
+		for _, e in ipairs(names) do
+			local set
 			if slot <= 24 then
-				activeSet[n] = true
+				set = activeSet
 			elseif slot <= 72 then
 				local bar = math.floor((slot - 1) / 12) + 1
-				if multi[bar] then activeSet[n] = true else disabled[n] = true end
+				set = multi[bar] and activeSet or disabled
 			else
 				local bar = math.floor((slot - 73) / 12) + 1
-				if bar == stance then activeSet[n] = true else inactive[n] = true end
+				set = bar == stance and activeSet or inactive
 			end
+			set[e[1]] = true
+			set[rankKey(e[1], e[2])] = true
 		end
 	end
 	local pet = {}
@@ -191,7 +204,16 @@ function R.bars()
 	return barsState()
 end
 
--- Bar match type of a spell: nil if it is on an active bar, passive or an auto attack
+-- A book spell is its highest rank when the next slot of its book is another spell (the
+-- ranks of a spell follow each other, the highest last)
+local function isHighestRank(spell)
+	if not spell.slot or not spell.book then return true end
+	return GetSpellName(spell.slot + 1, spell.book) ~= spell.name
+end
+
+-- Bar match type of a spell: nil if it is on an active bar, passive or an auto attack.
+-- camelot 71542 (ActionButtonUtil.OverrideStatusForUnplacedSpell): only the highest rank can
+-- be missing; a lower rank never is, and a lower rank on a bar does not stand for the highest.
 local function barType(spell)
 	if spell.passive then return end
 	if IsAttackSpell and IsAttackSpell(spell.name) then return end
@@ -201,9 +223,11 @@ local function barType(spell)
 		if b.pet[spell.name] then return end
 		return T.absent
 	end
-	if b.activeSet[spell.name] then return end
-	if b.disabled[spell.name] then return T.disabledBar end
-	if b.inactive[spell.name] then return T.inactiveStance end
+	if not isHighestRank(spell) then return end
+	local key = rankKey(spell.name, spell.rank)
+	if b.activeSet[key] then return end
+	if b.disabled[key] then return T.disabledBar end
+	if b.inactive[key] then return T.inactiveStance end
 	return T.absent
 end
 
