@@ -28,6 +28,8 @@ local N = {
 	cancel = { 30, 15 }, buttonGap = 15, accept = { -30, 15 },
 	price = { 0, 8 },
 	errorMsg = { -122, duration = 5, fade = 1 },
+	-- the modern models have up to 14 settings: rows closer together, and the list scrolls
+	modern = { y = -60, gap = 30, down = 20, bottom = 110, least = 3, bar = { -22, -52, 24 } },
 }
 
 -- keys Camelot lets through (BarberShopMixin:OnKeyDown)
@@ -52,10 +54,75 @@ local function grayedFont()
 	return p
 end
 
+-- ------------------------------------------------------------ Modern models
+
+-- With the client extension wxl-modern-char and the server module mod-modern-looks, the player
+-- models have their own settings, read and changed through ModernLook_*. C.modern is set while
+-- the screen shows them: offset (settings scrolled past), options (those with a choice to make),
+-- revision. Without them, C.modern stays nil and the 3.3.5 settings are shown.
+local function openModern()
+	C.modern = nil
+	if not (ModernLook_Open and ModernLook_Choice) then return end
+	if truthy(ModernLook_Open("barber")) then
+		C.modern = { offset = 0, options = {} }
+	else
+		ModernLook_Close()
+	end
+end
+
+local function closeModern()
+	if C.modern then
+		C.modern = nil
+		ModernLook_Close()
+	end
+end
+
+local function modernOptions()
+	local list = {}
+	local _, _, count = ModernLook_State()
+	for option = 1, count do
+		local name, _, open = ModernLook_Option(option)
+		if name and open > 1 then list[#list + 1] = option end
+	end
+	return list
+end
+
+-- the extension's option shown by row i
+local function optionOf(i)
+	return C.modern.options[C.modern.offset + i]
+end
+
+-- settings the panel has room for
+local function rowsThatFit(r)
+	local M = N.modern
+	local height = (r:GetHeight() or 0) > 0 and r:GetHeight() or UIParent:GetHeight()
+	local room = height + N.panel.y - M.bottom + M.y - M.down + M.gap
+	return math.max(M.least, math.floor(room / (N.row[2] + M.gap)))
+end
+
+-- one step on setting i, forward or backward
+local function step(i, backward)
+	if C.modern then
+		ModernLook_Turn(optionOf(i), backward and -1 or 1)
+	elseif backward then
+		SetNextBarberShopStyle(i, 1)
+	else
+		SetNextBarberShopStyle(i)
+	end
+end
+
 -- ------------------------------------------------------------ Reading
 
 -- the 3.3.5 settings: their names (race dependent), plus a fourth when the skin can change
 function C.Settings()
+	if C.modern then
+		local list = {}
+		for i = 1, math.min(#C.modern.options - C.modern.offset, C.modern.rows) do
+			local name = ModernLook_Option(optionOf(i))
+			list[i] = name ~= "" and name or OTHER
+		end
+		return list
+	end
 	local hair = GetHairCustomization()
 	local list = {
 		_G["HAIR_" .. hair .. "_STYLE"],
@@ -161,13 +228,13 @@ local function createRow(settings, i)
 	text:SetPoint("RIGHT", cell, "RIGHT", -K.text, 0)
 	local F = N.arrow
 	local minus = arrow(row, "back", function()
-		SetNextBarberShopStyle(i, 1)
+		step(i, true)
 		PlaySound("UChatScrollButton")
 		C.Update()
 	end)
 	minus:SetPoint("RIGHT", cell, "LEFT", F.left, 0)
 	local plus = arrow(row, "next", function()
-		SetNextBarberShopStyle(i)
+		step(i)
 		PlaySound("UChatScrollButton")
 		C.Update()
 	end)
@@ -277,15 +344,39 @@ function C.Build()
 	settings:SetWidth(R[1])
 	settings:SetPoint("TOPRIGHT", panel, "TOPRIGHT", R.x, R.y)
 	r.panel, r.settings, r.rows = panel, settings, {}
+	-- modern models: the bar and the wheel scroll the settings; the state is looked at every
+	-- frame, as the price comes from the server
+	local bar = ForeverUI.CreateScrollBar("ForeverUIBarberShopScrollBar", panel, settings)
+	local B = N.modern.bar
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPLEFT", panel, "TOPRIGHT", B[1], B[2])
+	bar:SetPoint("BOTTOMLEFT", panel, "BOTTOMRIGHT", B[1], B[3])
+	bar.onScroll = function(offset)
+		if C.modern then
+			C.CloseList(false)
+			C.modern.offset = offset
+			C.Update()
+		end
+	end
+	r.bar = bar
+	panel:EnableMouseWheel(true)
+	panel:SetScript("OnMouseWheel", function(_, direction)
+		if C.modern and bar:IsShown() then bar:MoveTo(bar.offset - direction) end
+	end)
+	r:SetScript("OnUpdate", function()
+		if C.modern and ModernLook_State() ~= C.modern.revision then C.Update() end
+	end)
 	-- buttons
 	local cancel = button(r, "ForeverUIBarberShopCancelButton", CANCEL, function() CancelBarberShop() end)
 	cancel:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", N.cancel[1], N.cancel[2])
 	local reset = button(r, "ForeverUIBarberShopResetButton", RESET, function()
-		BarberShopReset()
+		if C.modern then ModernLook_Reset() else BarberShopReset() end
 		C.Update()
 	end)
 	reset:SetPoint("BOTTOMLEFT", cancel, "TOPLEFT", 0, N.buttonGap)
-	local accept = button(r, "ForeverUIBarberShopAcceptButton", ACCEPT, function() ApplyBarberShopStyle() end)
+	local accept = button(r, "ForeverUIBarberShopAcceptButton", ACCEPT, function()
+		if C.modern then ModernLook_Apply() else ApplyBarberShopStyle() end
+	end)
 	accept:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", N.accept[1], N.accept[2])
 	-- price (Camelot does not show it)
 	local price = CreateFrame("Frame", "ForeverUIBarberShopMoneyFrame", r, "SmallMoneyFrameTemplate")
@@ -310,6 +401,7 @@ function C.Build()
 	end)
 	r:SetScript("OnHide", function()
 		C.ForgetList()
+		closeModern()               -- before the UI returns: the 3.3.5 frame may take over
 		C.RestoreInterface()
 	end)
 	C.CreateList(r)
@@ -326,6 +418,10 @@ C.lists = {}
 -- index of the current choice, and for skin the face index: 5th and 6th values of
 -- GetBarberShopStyleInfo on a patched client; nil on the stock client (mode 1)
 local function index(i)
+	if C.modern then
+		local _, at = ModernLook_Option(optionOf(i))
+		return at
+	end
 	local v, face = select(5, GetBarberShopStyleInfo(i))
 	if type(v) == "number" then
 		return v, face
@@ -453,6 +549,12 @@ end
 
 -- moves setting i to choice target by the shortest path
 local function goTo(i, target)
+	if C.modern then
+		-- from the look held when the list opened: a choice can move other settings with it
+		ModernLook_Restore()
+		ModernLook_Turn(optionOf(i), target - index(i))
+		return
+	end
 	local list = C.lists[i]
 	if not list then
 		return
@@ -477,6 +579,11 @@ end
 -- tools/customization_colors.py (BarberShopColors.lua). Hair color (2) and skin (4) only.
 local SWATCHES = { [2] = "hair", [4] = "skinColor" }
 local function colorOf(i, v)
+	if C.modern then
+		local _, color = ModernLook_Choice(optionOf(i), v)
+		if not color or color == 0 then return nil end
+		return { math.floor(color / 65536) / 255, math.floor(color / 256) % 256 / 255, color % 256 / 255 }
+	end
 	local kind = SWATCHES[i]
 	if not (kind and v and ForeverUI.AppearanceColors) then
 		return nil
@@ -499,6 +606,10 @@ local function single(...)
 	end
 end
 local function nameOf(i, v)
+	if C.modern then
+		local name = ModernLook_Choice(optionOf(i), v)
+		return name ~= "" and name or nil
+	end
 	if not NAMED[i] then
 		return nil
 	end
@@ -659,8 +770,14 @@ local function openList(row)
 	local columns = (n > 36 and 4) or (n > 24 and 3) or (n > 10 and 2) or 1
 	local rowLines = math.ceil(n / columns)
 	-- compactionMargin: the list starts at the bottom of the cell
+	-- modern models: the rows go low, so the list may cover its cell instead
 	local top = row.cell:GetBottom()
-	if top then
+	r.menu:SetClampedToScreen(C.modern and true or false)
+	if C.modern then
+		ModernLook_Hold()
+		top = (r:GetHeight() or 0) / N.settingCell.scale
+	end
+	if top and top > 0 then
 		local maxValue = math.max(1, math.floor((top - 100) / 20))
 		if rowLines > maxValue then
 			columns = math.ceil(n / maxValue)
@@ -670,13 +787,15 @@ local function openList(row)
 	local colors = colorOf(i, list[1]) and true
 	local names = false
 	for _, v in ipairs(list) do
-		if not colors and nameOf(i, v) then
+		if C.modern and colorOf(i, v) then
+			colors = true
+		elseif (C.modern or not colors) and nameOf(i, v) then
 			names = true
 		end
 	end
 	local details = 116
 	if columns > 1 then
-		details = (colors and (25 + 36 + 18)) or (names and 108) or 42
+		details = (colors and not names and (25 + 36 + 18)) or (names and 108) or 42
 	end
 	local width = 14 + details + 14
 	local menu = r.menu
@@ -691,7 +810,8 @@ local function openList(row)
 		e:ClearAllPoints()
 		e:SetPoint("TOPLEFT", menu, "TOPLEFT", 3 + math.floor((k - 1) / rowLines) * width, -(6 + ((k - 1) % rowLines) * 20))
 		e.number:SetText(k)
-		local name = not colors and nameOf(i, list[k])
+		local color = colorOf(i, list[k])
+		local name = (C.modern and not color or not colors) and nameOf(i, list[k])
 		if name then
 			r.measure:SetText(name)
 			e.name:SetWidth(math.min(r.measure:GetStringWidth(), width - 2 - 25))
@@ -706,7 +826,6 @@ local function openList(row)
 			e.name:SetTextColor(0.5, 0.5, 0.5)
 		end
 		e.hover:SetShown(false)
-		local color = colorOf(i, list[k])
 		if color then
 			e.swatch:SetVertexColor(color[1], color[2], color[3])
 		end
@@ -764,11 +883,12 @@ function C.WireCell(row)
 	end)
 	b:SetScript("OnMouseWheel", function(_, direction)
 		C.CloseList(false)
-		if direction < 0 then
-			SetNextBarberShopStyle(row.i)
-		else
-			SetNextBarberShopStyle(row.i, 1)
+		if C.modern and C.root.bar:IsShown() then
+			-- a list that scrolls: the wheel scrolls it wherever the mouse is
+			C.root.bar:MoveTo(C.root.bar.offset - direction)
+			return
 		end
+		step(row.i, direction >= 0)
 		PlaySound("UChatScrollButton")
 		C.Update()
 	end)
@@ -780,12 +900,20 @@ end
 function C.UpdatePrice()
 	local r = C.root
 	if not r then return end
-	local allCurrent = true
-	for i = 1, #C.Settings() do
-		local _, _, _, current = GetBarberShopStyleInfo(i)
-		if not truthy(current) then allCurrent = false end
+	local allCurrent, cost = true, nil
+	if C.modern then
+		-- the first change at full price, the others at half of it; no price yet: no Accept
+		local _, _, _, changes, price = ModernLook_State()
+		allCurrent = changes == 0 or price == 0
+		cost = changes > 0 and math.floor(price * (1 + changes) / 2) or 0
+	else
+		for i = 1, #C.Settings() do
+			local _, _, _, current = GetBarberShopStyleInfo(i)
+			if not truthy(current) then allCurrent = false end
+		end
+		cost = GetBarberShopTotalCost()
 	end
-	MoneyFrame_Update(r.price:GetName(), GetBarberShopTotalCost())
+	MoneyFrame_Update(r.price:GetName(), cost)
 	if allCurrent then
 		r.accept:Disable()
 		r.reset:Disable()
@@ -800,12 +928,28 @@ end
 function C.Update()
 	local r = C.root
 	if not r or not r:IsShown() then return end
+	local M = C.modern
+	if M then
+		M.revision = ModernLook_State()
+		M.rows = rowsThatFit(r)
+		-- an open list keeps its row: a choice tried can add or remove settings
+		if not L.isOpen then M.options = modernOptions() end
+		M.offset = math.max(0, math.min(M.offset, #M.options - M.rows))
+		r.bar:Configure(#M.options, M.rows, M.offset)
+	else
+		r.bar:Hide()
+	end
 	local names = C.Settings()
 	local L_, P, R = N.row, N.panel, N.settings
+	local gap, panelGap, y, below = L_.gap, L_.camelotGap, R.y, R.down
+	if M then gap, panelGap, y, below = N.modern.gap, N.modern.gap, N.modern.y, N.modern.down end
+	place(r.settings, "TOPRIGHT", r.panel, "TOPRIGHT", R.x, y)
 	for i, settingName in ipairs(names) do
 		local row = r.rows[i] or createRow(r.settings, i)
 		r.rows[i] = row
-		local name = GetBarberShopStyleInfo(i)
+		place(row, "TOPLEFT", r.settings, "TOPLEFT", 0, -(i - 1) * (L_[2] + gap))
+		local name
+		if M then name = nameOf(i, index(i)) else name = GetBarberShopStyleInfo(i) end
 		local hasName = name and name ~= ""
 		local v = index(i)
 		local position
@@ -813,9 +957,16 @@ function C.Update()
 			C.lists[i] = nil
 		else
 			if not (L.isOpen and L.isOpen.row.i == i) then
-				local list = compute(i)
-				if not (list and rank(list, v)) then
-					list = enumerate(i)
+				local list
+				if M then
+					local _, _, open = ModernLook_Option(optionOf(i))
+					list = {}
+					for k = 1, open do list[k] = k end
+				else
+					list = compute(i)
+					if not (list and rank(list, v)) then
+						list = enumerate(i)
+					end
 				end
 				C.lists[i] = list
 			end
@@ -857,8 +1008,8 @@ function C.Update()
 	end
 	for i = #names + 1, #r.rows do r.rows[i]:Hide() end
 	local n = #names
-	r.settings:SetHeight(n * L_[2] + (n - 1) * L_.gap)
-	r.resize(P[1], -R.y + n * L_[2] + (n - 1) * L_.camelotGap + R.down)
+	r.settings:SetHeight(n * L_[2] + (n - 1) * gap)
+	r.resize(P[1], -y + n * L_[2] + (n - 1) * panelGap + below)
 	C.UpdatePrice()
 end
 
@@ -875,6 +1026,7 @@ function C.Open()
 		C.hidden = true
 		UIParent:Hide()
 	end
+	openModern()                    -- after UIParent hid: the 3.3.5 frame lets go of the settings
 	r:Show()
 	C.Update()
 end
@@ -912,7 +1064,7 @@ watcher:SetScript("OnEvent", function(_, ev, message)
 		if isOpen then C.root:Hide() end
 	elseif not isOpen then
 		return
-	elseif ev == "BARBER_SHOP_APPEARANCE_APPLIED" then
+	elseif ev == "BARBER_SHOP_APPEARANCE_APPLIED" or (C.modern and ev == "BARBER_SHOP_SUCCESS") then
 		-- as in Camelot: once the appearance is applied, the barber shop closes
 		CancelBarberShop()
 	elseif ev == "UI_ERROR_MESSAGE" then
