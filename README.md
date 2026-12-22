@@ -17,7 +17,7 @@ The modern World of Warcraft interface (the "camelot" client), rebuilt for a 3.3
 |---|---|
 | [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (WotLK 3.3.5a) | optional: the 18 statistics, only if you run the server |
 | [mod-pvp-titles-ext](https://github.com/Adrestie/mod-pvp-titles-ext) | optional: rank thresholds and the Dishonored state in the PvP tab |
-| [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (WXL: `Wow.exe` 3.3.5a build 12340 loading `WarcraftXL.dll`, extension ABI 1.1) | optional: the `wxl-forever-ui` extension, copied into `Extensions\wxl-forever-ui\` of the game folder, numbers the appearance choices at character creation and at the barber and shows their names. Without it everything else works: each setting shows only its name, and its arrows step through the choices without numbers or names |
+| [WarcraftXL](https://github.com/WarcraftXL/core) (WXL: `Wow.exe` 3.3.5a build 12340 loading `WarcraftXL.dll`, extension ABI 1.1) | optional: the `wxl-forever-ui` extension, copied into `Extensions\wxl-forever-ui\` of the game folder, numbers the appearance choices at character creation and at the barber and shows their names. Without it everything else works: each setting shows only its name, and its arrows step through the choices without numbers or names |
 
 ## How to install
 
@@ -25,7 +25,7 @@ The modern World of Warcraft interface (the "camelot" client), rebuilt for a 3.3
 2. Close the game, and stop the worldserver if you run it.
 3. Run `installer.exe`, give it this folder and the game folder (and the worldserver and MySQL folders only if you run the server), click **Check**, then **Install**.
 4. Start the game and check that **ForeverUI** is enabled in the AddOns list. Nothing to rebuild.
-5. Optional, with [WarcraftXL](https://github.com/VIXAL-OS/wxl-core): copy `extension/wxl-forever-ui.dll` and `extension/wxl.json` into `Extensions\wxl-forever-ui\` in the game folder, game closed, so that character creation and the barber number the choices and list them by name (see `extension/README.md`). `Wow.exe` is not changed.
+5. Optional, with [WarcraftXL](https://github.com/WarcraftXL/core): copy `extension/wxl-forever-ui.dll` and `extension/wxl.json` into `Extensions\wxl-forever-ui\` in the game folder, game closed, so that character creation and the barber number the choices and list them by name (see `extension/README.md`). `Wow.exe` is not changed.
 
 ## How to update
 

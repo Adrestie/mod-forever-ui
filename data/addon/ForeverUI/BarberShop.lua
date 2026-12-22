@@ -411,12 +411,12 @@ end
 
 -- ------------------------------------------------------------ Mode 2: choices
 
--- Mode 2 needs a patched client (tools/patcher). C.lists[i]: valid choices of setting i
+-- Mode 2 needs the wxl-forever-ui extension (WarcraftXL). C.lists[i]: valid choices of setting i
 -- (1 hair style, 2 hair color, 3 facial hair, 4 skin); a choice's number is its rank there.
 C.lists = {}
 
 -- index of the current choice, and for skin the face index: 5th and 6th values of
--- GetBarberShopStyleInfo on a patched client; nil on the stock client (mode 1)
+-- GetBarberShopStyleInfo with the wxl-forever-ui extension; nil without it (mode 1)
 local function index(i)
 	if C.modern then
 		local _, at = ModernLook_Option(optionOf(i))

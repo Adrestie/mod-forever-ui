@@ -1310,16 +1310,16 @@ end
 
 -- ------------------------------------------------------------ Mode 2: choices
 
--- A patched client (tools/patcher, ForeverUIPatcher) makes CycleCharCustomization(setting,
+-- The wxl-forever-ui extension (WarcraftXL) makes CycleCharCustomization(setting,
 -- offset) return the setting's index; an offset of 0 changes nothing. The number shown is
--- the choice's rank among valid choices, from 1. Unpatched client (or no appearance object
+-- the choice's rank among valid choices, from 1. Without the extension (or no appearance object
 -- yet): no number, mode 1. Valid choices are computed (compute) from client data
 -- (ForeverUIGlueChoices.lua) with the engine rules mirrored in tools/customization_choices.py.
 -- Stepping the engine through them redraws the character at each step (skins flicker, FPS
 -- drops), so the engine is only enumerated as a fallback, when its value is missing.
 local lists = {}
 
--- Current engine index of setting i (patched client only), or nil
+-- Current engine index of setting i (with the extension only), or nil
 local function index(i)
 	if modern then
 		local option = optionOf(i)

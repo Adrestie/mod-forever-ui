@@ -199,7 +199,7 @@ client's language: English, French, German, Spanish and Russian are provided.
 - **WarcraftXL extension** (`extension/wxl-forever-ui.dll`): numbered
   appearance choices at character creation and the barber, with their names in
   the client's language, without changing `Wow.exe`. It needs
-  [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (WXL), now among the
+  [WarcraftXL](https://github.com/WarcraftXL/core) (WXL), now among the
   dependencies; without it the choices show without numbers or names. It
   replaces the former `Wow.exe` patch (`ForeverUIPatcher.exe`), no longer
   provided: `Wow.exe.foreverui.bak`, the copy the patch saved, puts a patched
