@@ -174,6 +174,19 @@ client's language: English, French, German, Spanish and Russian are provided.
   and name, with camera buttons. With the `Wow.exe` patch, appearance choices
   are numbered, show their color swatch (skin tinted by the scene's light) and
   open as a list.
+- **Character creation alone**, for a client whose other login screens stay its
+  own (Conquest of Azeroth's, for one): `data/glue-creation` adds it through the
+  client's `GlueLocalizationPost.xml`, without replacing any `GlueXML.toc`; the
+  modern scale applies only while the creation screen is shown.
+- Every class the server offers: two rows at most, sized to fit beside the
+  faction columns, names on two lines; Conquest of Azeroth's round icons and
+  descriptions for its classes, a neutral icon for a class without one. Its own
+  class menu is hidden while this screen shows.
+- Room for more races: two columns per faction when they do not fit, the
+  modern races' icons (Midnight), a neutral icon for an unknown race.
+- With the WarcraftXL extension wxl-modern-char, a modern model's appearance
+  options (up to 45) in a scrolling list, read and changed through
+  `ModernLook_*`; otherwise the five 3.3.5 settings.
 
 ## Server and optional parts
 

@@ -1,0 +1,24 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+..\FrameXML\UI.xsd">
+	<!-- ForeverUI character creation alone: the other login screens stay the client's (and
+	     those of whatever the client loads, such as Conquest of Azeroth's GlueXML). Loaded last,
+	     by GlueLocalizationPost.xml (data/glue-creation), so no GlueXML.toc is replaced.
+	     GlueParent gets camelot's scale only while the creation screen is shown. -->
+	<Script>
+		ForeverUIGlue = ForeverUIGlue or {}
+		ForeverUIGlue.CREATION_ONLY = true
+	</Script>
+	<Include file="ForeverUIGlueFonts.xml"/>
+	<Script file="ForeverUIGlueTexts.lua"/>
+	<Script file="ForeverUIGlueTexts_enUS.lua"/>
+	<Script file="ForeverUIGlueTexts_frFR.lua"/>
+	<Script file="ForeverUIGlueTexts_deDE.lua"/>
+	<Script file="ForeverUIGlueTexts_esES.lua"/>
+	<Script file="ForeverUIGlueTexts_ruRU.lua"/>
+	<Script file="ForeverUIGlueAtlas.lua"/>
+	<Script file="ForeverUIGlueColors.lua"/>
+	<Script file="ForeverUIGlueChoices.lua"/>
+	<Script file="ForeverUIGlue.lua"/>
+	<Script file="ForeverUIGlueTemplates.lua"/>
+	<Script file="ForeverUIGlueCharacterCreate.lua"/>
+</Ui>

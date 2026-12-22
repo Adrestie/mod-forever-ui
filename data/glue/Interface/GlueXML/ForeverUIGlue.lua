@@ -33,7 +33,31 @@ G.CAMELOT_HEIGHT = math.min(math.max(screenHeight(), 768), 1200)
 G.SCALE = 768 / G.CAMELOT_HEIGHT
 G.MAX_RATIO = 16 / 9
 
-GlueParent:SetScale(G.SCALE)
+-- Creation only (ForeverUIGlueCreation.xml, set before this file): the other login screens stay
+-- the client's, so GlueParent gets camelot's scale and area only while a screen of ours is
+-- shown (G.OnlyWhileShown), and gets back what it had when it hides.
+G.active = not G.CREATION_ONLY
+
+-- GlueParent's scale and anchors as the client left them
+local function remember()
+	local saved = { scale = GlueParent:GetScale(), points = {} }
+	for i = 1, GlueParent:GetNumPoints() do
+		saved.points[i] = { GlueParent:GetPoint(i) }
+	end
+	return saved
+end
+
+local function restore(saved)
+	GlueParent:SetScale(saved.scale)
+	GlueParent:ClearAllPoints()
+	for _, p in ipairs(saved.points) do
+		GlueParent:SetPoint(p[1], p[2], p[3], p[4], p[5])
+	end
+end
+
+if G.active then
+	GlueParent:SetScale(G.SCALE)
+end
 
 -- ---------- 2. Usable area
 -- Bounded to 16:9 like GlueParent_OnLoad (3.3.5), not 2:1 like camelot: a wider area widens
@@ -41,6 +65,9 @@ GlueParent:SetScale(G.SCALE)
 -- left edge, Quit 24 from the right.
 
 function G.FitScreen()
+	if not G.active then
+		return
+	end
 	local width = GetScreenWidth() / G.SCALE
 	local height = GetScreenHeight() / G.SCALE
 	local strip = 0
@@ -67,6 +94,9 @@ G.onScale = {}
 local fit
 
 local function apply(height)
+	if not G.active then
+		return
+	end
 	G.CAMELOT_HEIGHT = height
 	G.SCALE = 768 / height
 	GlueParent:SetScale(G.SCALE)
@@ -125,6 +155,9 @@ end
 -- is shown again or the resolution changes, so its steps keep one scale. reset: start over
 -- from the natural height
 function G.Rescale(reset)
+	if not G.active then
+		return
+	end
 	local natural = math.min(math.max(screenHeight(), 768), 1200)
 	if not fit then
 		apply(natural)
@@ -199,10 +232,33 @@ end
 pcall(screenWatcher.RegisterEvent, screenWatcher, "DISPLAY_SIZE_CHANGED")
 screenWatcher:SetScript("OnEvent", function(self)
 	self.hooked = true
-	onDisplayChanged(self)
+	if G.active then
+		onDisplayChanged(self)
+	end
 end)
+
+-- Creation only: camelot's scale and area while screen is shown, the client's otherwise. To be
+-- called before any other handler of the screen's OnShow, so they all run at camelot's scale.
+function G.OnlyWhileShown(screen)
+	local saved
+	G.Hook(screen, "OnShow", function()
+		saved = saved or remember()
+		G.active = true
+		screenWatcher.fingerprint = fingerprint()
+		G.Rescale(true)
+	end)
+	G.Hook(screen, "OnHide", function()
+		G.active = false
+		if saved then
+			restore(saved)
+			saved = nil
+		end
+	end)
+end
 screenWatcher:SetScript("OnUpdate", function(self)
-	if self.again then
+	if not G.active then
+		return
+	elseif self.again then
 		self.again = nil
 		G.Rescale(true)
 	elseif not self.hooked and fingerprint() ~= self.fingerprint then

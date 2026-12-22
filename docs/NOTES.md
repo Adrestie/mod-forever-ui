@@ -1601,6 +1601,43 @@ comme justes des fenêtres que le jeu montrait fausses. **Ce à quoi une chose
 ressemble se juge en jeu, et nulle part ailleurs** ; `docs/reference/` garde
 les captures du vrai client pour la comparaison.
 
+### 4.7 Création seule dans un client qui garde ses écrans (Conquest of Azeroth)
+
+Dans le client de test, `patch-CoA-Common.MPQ` livre le `GlueXML.toc` gagnant
+(il y ajoute ses classes après `CharacterCreate.xml`). ForeverUI n'y livre donc
+**aucun** `GlueXML.toc` : `data/glue-creation/Interface/GlueXML/GlueLocalizationPost.xml`
+est la copie du fichier du client (`locale-frFR.MPQ`, `LocalizePost()`
+compris) plus `<Include file="ForeverUIGlueCreation.xml"/>`. Tout
+`GlueXML.toc` finit par ce fichier : la création se charge après tous les
+autres, CoA compris. `ForeverUIGlueCreation.xml` ne charge que polices, textes,
+atlas, couleurs, choix, outils et création : ni connexion, ni liste, ni
+options, ni crédits. `deploy.glue_creation_files()` donne la liste à verser.
+
+- `ForeverUIGlue.CREATION_ONLY` : `ForeverUIGlue.lua` ne touche à `GlueParent`
+  (échelle, points, surveillance de l'écran) que pendant que la création est
+  affichée (`G.OnlyWhileShown`), et lui rend à la fermeture l'échelle et les
+  points du client.
+- Aucune fonction que `CoA_ClassMenu.lua` enveloppe n'est redéfinie : la barre
+  clique les boutons du jeu (`CharacterCreateClassButtonN`, 11-32 créés par
+  `CoA_Common.lua`), lit leur `enable`, et cache `CoAClassMenuFrame` par un
+  crochet `OnShow` tant que notre écran est visible. Sans notre écran, le menu
+  CoA revient tel quel.
+- Une race au-delà des boutons du jeu se choisit par les fonctions du jeu
+  (`SetSelectedRace` et la suite de `CharacterRace_OnClick`, chacune sous
+  `pcall`). Attention : le `CharacterCreate.lua` du client parcourt ses boutons
+  de race et `RACE_ICON_TCOORDS` ; un module qui ajoute des races doit, comme
+  CoA pour les classes, créer les boutons 11+ et relever `MAX_RACES`. Pour les
+  races modernes connues, la création pose une entrée `RACE_ICON_TCOORDS`
+  (texture entière) si le client n'en a pas.
+- Icônes : `tools/bake_creation_races.py` cuit les icônes Midnight des 16
+  races modernes (dossier de l'atelier des modèles) et les icônes neutres (le
+  point d'interrogation du client).
+- Banc : `tools/test_glue_creation.py --coa <dossier des fichiers glue CoA>`
+  (faux client glue avec résolution réelle des ancrages ; 10, 28 et 31
+  classes, trois écrans, races, ModernLook, repli). `--render` dessine
+  l'écran : **c'est un aperçu du banc, pas le jeu** (voir 4.6) ; il sert à
+  vérifier places et chevauchements, l'aspect se juge en jeu.
+
 ---
 
 ## 5. Reste à reproduire

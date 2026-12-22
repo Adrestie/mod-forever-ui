@@ -1,0 +1,12 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+..\FrameXML\UI.xsd">
+	<Script file="GlueLocalizationPost.lua"/> 
+	<!-- This frame exists only to load the script and execute it, inline script has some issues -->
+	<Script>
+		LocalizePost();
+	</Script>
+	<!-- ForeverUI: the client's file as is, plus the character creation screen. Every
+	     GlueXML.toc ends with this file, so the creation loads after all the others without
+	     replacing any GlueXML.toc (Conquest of Azeroth's adds its classes there). -->
+	<Include file="ForeverUIGlueCreation.xml"/>
+</Ui>

@@ -9,6 +9,12 @@ local G = ForeverUIGlue
 local L = G.L
 local frame = CharacterCreateFrame
 
+-- Creation only (ForeverUIGlueCreation.xml): camelot's scale while this screen is shown; first
+-- of the screen's OnShow handlers, so the others run at that scale
+if G.CREATION_ONLY then
+	G.OnlyWhileShown(CharacterCreate)
+end
+
 -- Strings missing from 3.3.5 come from G.L (ForeverUIGlueTextes); faction names are the
 -- client's (ALLIANCE, HORDE from GlueStrings)
 local TEXT = {
@@ -28,15 +34,52 @@ local TEXT = {
 }
 
 local ART = "Interface\\ForeverUI\\charactercreate\\"
--- Race icon file names, keyed by the 3.3.5 fileString in upper case
+-- Race icon file names, keyed by the ChrRaces fileString in upper case: the 10 races of 3.3.5
+-- (camelot's icons) and the modern ones a server may add (Midnight's icons). Any other race
+-- gets the neutral icon.
 local RACE_FILE = {
 	HUMAN = "human", ORC = "orc", DWARF = "dwarf", NIGHTELF = "nightelf", SCOURGE = "undead",
 	TAUREN = "tauren", GNOME = "gnome", TROLL = "troll", BLOODELF = "bloodelf", DRAENEI = "draenei",
+	GOBLIN = "goblin", WORGEN = "worgen", PANDAREN = "pandaren", NIGHTBORNE = "nightborne",
+	HIGHMOUNTAINTAUREN = "highmountain", VOIDELF = "voidelf", LIGHTFORGEDDRAENEI = "lightforged",
+	DARKIRONDWARF = "darkirondwarf", MAGHARORC = "magharorc", KULTIRAN = "kultiran",
+	ZANDALARITROLL = "zandalari", VULPERA = "vulpera", MECHAGNOME = "mechagnome",
+	DRACTHYR = "dracthyr", EARTHENDWARF = "earthen", HARRONIR = "haranir",
 }
--- camelot: classLayoutIndices
+local NEUTRAL_RACE = "neutral"
+-- The client's CharacterCreate.lua reads RACE_ICON_TCOORDS[<RACE>_<SEX>] for every race it
+-- lists and fails on a race it does not know; for the modern races above, the whole texture
+-- (only the client's hidden icons use it). An entry already set is kept.
+if RACE_ICON_TCOORDS then
+	for race in pairs(RACE_FILE) do
+		for _, sex in ipairs({ "_MALE", "_FEMALE" }) do
+			RACE_ICON_TCOORDS[race .. sex] = RACE_ICON_TCOORDS[race .. sex] or { 0, 1, 0, 1 }
+		end
+	end
+end
+-- camelot: classLayoutIndices. Classes the server adds (Conquest of Azeroth's) come after these,
+-- in the client's order.
 local CLASS_ORDER = {
 	WARRIOR = 1, HUNTER = 2, MAGE = 3, ROGUE = 4, PRIEST = 5, WARLOCK = 6,
 	PALADIN = 7, DRUID = 8, SHAMAN = 9, DEATHKNIGHT = 12,
+}
+-- Class icons of the classes a server adds: Conquest of Azeroth's round icons (its atlas
+-- class-round-<token>, SharedXML\AtlasInfo.lua: left, right, top, bottom on the 1024 x 512
+-- texture its patch-CoA-Common.MPQ puts in the client). A class without one, or a client
+-- without the texture, gets the neutral icon.
+local ROUND_CLASSES = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes-Round"
+local ROUND_TCOORDS = {
+	BARBARIAN    = { 0,     0.125, 0,    0.25 }, DEMONHUNTER  = { 0.5,   0.625, 0,    0.25 },
+	FLESHWARDEN  = { 0.75,  0.875, 0,    0.25 }, CHRONOMANCER = { 0.125, 0.25,  0,    0.25 },
+	WITCHDOCTOR  = { 0.75,  0.875, 0.75, 1    }, WITCHHUNTER  = { 0.875, 1,     0.75, 1    },
+	STORMBRINGER = { 0,     0.125, 0.75, 1    }, GUARDIAN     = { 0.875, 1,     0,    0.25 },
+	MONK         = { 0.375, 0.5,   0.25, 0.5  }, SONOFARUGAL  = { 0.625, 0.75,  0.5,  0.75 },
+	RANGER       = { 0.125, 0.25,  0.5,  0.75 }, PROPHET      = { 0.875, 1,     0.25, 0.5  },
+	PYROMANCER   = { 0,     0.125, 0.5,  0.75 }, CULTIST      = { 0.25,  0.375, 0,    0.25 },
+	NECROMANCER  = { 0.5,   0.625, 0.25, 0.5  }, SUNCLERIC    = { 0.125, 0.25,  0.75, 1    },
+	TINKER       = { 0.25,  0.375, 0.75, 1    }, REAPER       = { 0.25,  0.375, 0.5,  0.75 },
+	WILDWALKER   = { 0.625, 0.75,  0.75, 1    }, STARCALLER   = { 0.875, 1,     0.5,  0.75 },
+	SPIRITMAGE   = { 0.75,  0.875, 0.5,  0.75 },
 }
 -- UpdateBackgroundOverlays: class alpha first, else faction
 local BACKGROUND_ALPHA = { className = { DEATHKNIGHT = 0.8 }, faction = { Horde = 0.6 } }
@@ -149,6 +192,19 @@ local function roundButton(parent, size, ring, glow, veil)
 		b.glow:SetPoint("CENTER", b, "CENTER", dx, dy)
 	end
 	place(0, 0)
+	-- New side, ring and glow keeping their proportion to it
+	local base = { size = size, ring = ring, glow = glow }
+	function b:Resize(side)
+		if self.side == side then return end
+		self.side = side
+		local k = side / base.size
+		self:SetWidth(side)
+		self:SetHeight(side)
+		self.ring:SetWidth(base.ring * k)
+		self.ring:SetHeight(base.ring * k)
+		self.glow:SetWidth(base.glow * k)
+		self.glow:SetHeight(base.glow * k)
+	end
 	b:SetScript("OnMouseDown", function(self)
 		if active(self) then place(1, -1) end
 	end)
@@ -272,6 +328,36 @@ alliance:SetPoint("TOPLEFT", raceClass, "TOPLEFT", 3, 0)
 local horde = column("Horde")
 horde:SetPoint("TOPLEFT", alliance, "TOPRIGHT", 20, 0)
 local COLUMNS = { Alliance = alliance, Horde = horde }
+local selectRace, refresh
+
+-- Picks race id: the client's button when it has one (CharacterRace_OnClick), else the same
+-- steps by the game's functions, for races beyond the client's buttons
+selectRace = function(id, allowed)
+	local client = _G["CharacterCreateRaceButton" .. id]
+	if client then
+		client:Click()
+		return
+	end
+	if not allowed or GetSelectedRace() == id then
+		return
+	end
+	PlaySound("gsCharacterCreationClass")
+	SetSelectedRace(id)
+	-- the client's functions walk their own buttons and may stop on the missing one: each step
+	-- is run on its own so the next ones still run
+	pcall(SetCharacterRace, id)
+	SetSelectedSex(GetSelectedSex())
+	SetCharacterCreateFacing(-15)
+	pcall(CharacterCreateEnumerateClasses, GetAvailableClasses())
+	local _, _, classIndex = GetSelectedClass()
+	if PAID_SERVICE_TYPE then
+		classIndex = PaidChange_GetCurrentClassIndex()
+	end
+	pcall(SetCharacterClass, classIndex)
+	pcall(CharacterCreate_UpdateHairCustomization)
+	pcall(CharacterChangeFixup)
+	refresh()
+end
 
 -- Race button i of a column, created on first use; it clicks the client's button
 local function raceButton(col, i)
@@ -279,8 +365,7 @@ local function raceButton(col, i)
 	if not b then
 		b = roundButton(col.races, 79, 86, 116, 0.5)
 		b:SetScript("OnClick", function(self)
-			local client = _G["CharacterCreateRaceButton" .. self.index]
-			if client then client:Click() end
+			selectRace(self.index, self.allowed)
 		end)
 		col.buttons[i] = b
 	end
@@ -288,20 +373,34 @@ local function raceButton(col, i)
 end
 
 -- SpaceToFitVerticalLayoutFrame: gap of 18, or less if the column does not fit 20 above
--- Back
+-- Back. Deviation for servers with more races (no fixed count): when a gap of RACE_MIN_GAP no
+-- longer fits, the faction's races go on two columns side by side, buttons shrunk if needed.
+local RACE_SIZE, RACE_MIN_GAP, RACE_COLUMN_GAP = 79, 4, 6
 local function arrangeRaces(col, n)
-	local gap = 18
+	local gap, size, columns = 18, RACE_SIZE, 1
 	local top, backButtonTop = col.races:GetTop(), backButton:GetTop()
-	if top and backButtonTop and n > 0 then
-		local rest = (top - backButtonTop - 20) - n * 79
+	local room = (top and backButtonTop) and (top - backButtonTop - 20) or nil
+	if room and n > 0 then
+		local rest = room - n * RACE_SIZE
 		if rest < gap * n then
 			gap = math.floor(rest / n)
 		end
+		if gap < RACE_MIN_GAP then
+			columns = 2
+			local perColumn = math.ceil(n / 2)
+			-- two buttons and their gap within the column's 168
+			size = math.min(RACE_SIZE, (168 - RACE_COLUMN_GAP) / 2, (room - (perColumn - 1) * RACE_MIN_GAP) / perColumn)
+			gap = math.min(18, math.floor((room - perColumn * size) / math.max(perColumn, 1)))
+		end
 	end
+	local perColumn = math.ceil(n / columns)
 	for i = 1, n do
 		local b = col.buttons[i]
+		b:Resize(size)
+		local c, r = math.floor((i - 1) / perColumn), (i - 1) % perColumn
+		local x = (columns == 1) and 0 or ((c == 0) and -1 or 1) * (size + RACE_COLUMN_GAP) / 2
 		b:ClearAllPoints()
-		b:SetPoint("TOP", col.races, "TOP", 0, -(i - 1) * (79 + gap))
+		b:SetPoint("TOP", col.races, "TOP", x, -r * (size + gap))
 	end
 end
 
@@ -369,52 +468,126 @@ local function classButton(i)
 	return b
 end
 
--- camelot: UpdateClassButtons; n: number of classes
+-- Fonts tried for a class name, largest first, until its widest line fits the button's pitch
+local NAME_FONTS = {
+	{ "GameFontNormalMed2", "GameFontDisableMed2" }, { "GameFontNormal", "GameFontDisable" },
+	{ "GameFontNormalSmall", "GameFontDisableSmall" }, { "GameFontNormalTiny", "GameFontDisableTiny" },
+}
+-- Measures names on a never-constrained string
+local nameMeasure = classes:CreateFontString(nil, "OVERLAY")
+nameMeasure:SetAlpha(0)
+
+-- Width of the widest line of text in font
+local function widest(text, font)
+	nameMeasure:SetFontObject(G.Font(font))
+	local w = 0
+	for line in string.gmatch(text, "[^\n]+") do
+		nameMeasure:SetText(line)
+		w = math.max(w, nameMeasure:GetStringWidth() or 0)
+	end
+	return w
+end
+
+-- A class name on two lines at most, split at the space that makes its widest line the
+-- narrowest ("Chevalier / de la mort"); a single word stays whole
+local function splitName(name)
+	name = name or ""
+	local best, bestWidth = name, widest(name, NAME_FONTS[1][1])
+	local start = 1
+	while true do
+		local at = string.find(name, " ", start, true)
+		if not at then
+			break
+		end
+		local text = string.sub(name, 1, at - 1) .. "\n" .. string.sub(name, at + 1)
+		local w = widest(text, NAME_FONTS[1][1])
+		if w < bestWidth then
+			best, bestWidth = text, w
+		end
+		start = at + 1
+	end
+	return best
+end
+
+-- Font index (NAME_FONTS) for a name in a box of width: the largest that fits, else the smallest
+local function nameFont(text, width)
+	for k, f in ipairs(NAME_FONTS) do
+		if widest(text, f[1]) <= width then
+			return k
+		end
+	end
+	return #NAME_FONTS
+end
+
+-- camelot: UpdateClassButtons; n: number of classes. camelot fits its 9 classes on one row of
+-- 66 buttons 30 apart; a server may add classes (Conquest of Azeroth: 31 in all). Deviation:
+-- two rows at most, buttons and gaps shrunk just enough for the widest row to fit the room from
+-- 10 right of the Horde column to 10 left of Customize, names on two lines in the largest font
+-- that fits the button's pitch. The bar is centred in that room.
+local CLASS_ICON, CLASS_GAP, CLASS_MIN_ICON, CLASS_MIN_GAP, NAME_GAP, CLASS_MARGIN = 66, 30, 36, 10, 50, 20
+local function classLayout(n, room)
+	-- one row at camelot's sizes when it fits, as camelot
+	if n * CLASS_ICON + (n - 1) * CLASS_GAP + 2 * CLASS_MARGIN <= room then
+		return 1, n, CLASS_ICON, CLASS_GAP
+	end
+	local rows = (n > 1) and 2 or 1
+	local step = math.ceil(n / rows)
+	for icon = CLASS_ICON, CLASS_MIN_ICON, -2 do
+		local gap = (step > 1) and (room - 2 * CLASS_MARGIN - step * icon) / (step - 1) or CLASS_GAP
+		if gap >= CLASS_MIN_GAP then
+			return rows, step, icon, math.min(CLASS_GAP, math.floor(gap))
+		end
+	end
+	return rows, step, CLASS_MIN_ICON, CLASS_MIN_GAP
+end
+
 local function arrangeClasses(n)
-	local gapX, icon, nameGap = 30, 66, 50
-	local buttonWidth, buttonHeight = icon, icon + nameGap
 	-- AvailableSpace: from 10 right of the Horde column (3 + 168 + 20 + 168 from the left edge)
 	-- to 10 left of Customize
-	local position = 900
+	local left = 3 + 168 + 20 + 168 + 10
+	local room = 900
 	local edge, right = root:GetLeft(), forwardButton:GetLeft()
 	if edge and right then
-		position = (right - 10) - (edge + 3 + 168 + 20 + 168 + 10)
+		room = (right - 10) - (edge + left)
 	end
-	local rowLines = math.ceil((n * buttonWidth + (n - 1) * gapX) / position)
-	local width, height = 900, 140
-	if rowLines <= 1 then
-		rowLines = 1
-		position = width
-	else
-		height = 140 * 2 - 20
-	end
-	if position < 900 then
-		gapX = 20
-		position = position - 40
-		width = position
-	end
-	if rowLines > 2 then
-		rowLines = 2
-	end
-	local step = math.ceil(n / rowLines)
-	local rowLine = (step * buttonWidth) + ((step - 1) * gapX)
+	local rows, step, icon, gap = classLayout(n, room)
+	local buttonHeight = icon + NAME_GAP
+	local rowLine = step * icon + (step - 1) * gap
 	-- Deliberate deviation: camelot's 900 fits its 9 classes with a 33 margin on each side;
 	-- the 3.3.5 row (10 classes) keeps that margin and the frame grows to fit
-	local margin = (900 - (9 * buttonWidth + 8 * 30)) / 2
-	if rowLine + 2 * margin > width then
-		width = rowLine + 2 * margin
-		position = width
+	local margin = (900 - (9 * CLASS_ICON + 8 * CLASS_GAP)) / 2
+	if rows > 1 or rowLine + 2 * margin > room then
+		margin = CLASS_MARGIN
 	end
+	local width = math.max(rows == 1 and 900 or 0, rowLine + 2 * margin)
+	local height = (rows == 1) and 140 or (rows * buttonHeight + 28)
 	sizeClasses(width, height)
-	local x0 = (position - rowLine) / 2
-	local y0 = (height - buttonHeight) * 0.5
+	classes:ClearAllPoints()
+	if edge and right and width <= room + 0.5 then
+		classes:SetPoint("BOTTOMLEFT", raceClass, "BOTTOMLEFT", left + (room - width) / 2, 0)
+	else
+		classes:SetPoint("BOTTOM", raceClass, "BOTTOM")
+	end
+	-- names: the largest font in which every name fits the pitch
+	local pitch = icon + gap - 4
+	local font = 1
+	for i = 1, n do
+		font = math.max(font, nameFont(classButtons[i].label or "", pitch))
+	end
+	local x0 = (width - rowLine) / 2
+	local top = (height - rows * buttonHeight) / 2
 	for i = 1, n do
 		local b = classButtons[i]
+		b:Resize(icon)
+		b.name:SetWidth(pitch)
+		b.name:SetFontObject(G.Font(NAME_FONTS[font][b.allowed and 1 or 2]))
 		local col, row = (i - 1) % step, math.floor((i - 1) / step)
 		b:ClearAllPoints()
-		b:SetPoint("LEFT", classes, "LEFT", x0 + col * (buttonWidth + gapX), y0 - row * (icon + nameGap))
+		b:SetPoint("TOPLEFT", classes, "TOPLEFT", x0 + col * (icon + gap), -(top + row * buttonHeight))
 	end
+	return rows, step, icon, gap, font
 end
+ForeverUIGlue.CharacterCreateClassLayout = classLayout
 
 -- ------------------------------------------------------------ Detail boxes
 
@@ -535,6 +708,70 @@ local raceFrameBox = frameBox("ForeverUICharacterCreateRaceDetails", 2)
 local classFrameBox = frameBox("ForeverUICharacterCreateClassDetails", 3)
 local FRAME_BOXES = { factionFrameBox, raceFrameBox, classFrameBox }
 
+-- ------------------------------------------------------------ Icons
+
+-- Race icon file: kind "bouton" or "portrait"; a race without an icon gets the neutral one
+local function raceIcon(kind, file)
+	local name = RACE_FILE[file]
+	if not name then
+		return ART .. kind .. "-raceicon128-" .. NEUTRAL_RACE
+	end
+	return ART .. kind .. "-raceicon128-" .. name .. "-" .. sex()
+end
+
+-- Class icon of a round button: camelot's for the 3.3.5 classes, Conquest of Azeroth's round
+-- one for the classes it adds, else the neutral one (never an empty, black button)
+local function classIcon(b, file)
+	if CLASS_ORDER[file] then
+		applyFileIcon(b, ART .. "bouton-classicon-" .. string.lower(file))
+		return
+	end
+	local c = ROUND_TCOORDS[file]
+	if c and b.icon:SetTexture(ROUND_CLASSES) then
+		for _, t in ipairs({ b.icon, b.veil }) do
+			t:SetTexture(ROUND_CLASSES)
+			t:SetTexCoord(c[1], c[2], c[3], c[4])
+		end
+		return
+	end
+	applyFileIcon(b, ART .. "bouton-classicon-neutral")
+end
+
+-- Portrait of the class detail box: SetPortraitToClassIcon (UI-Classes-Circles and
+-- CLASS_ICON_TCOORDS) for the 3.3.5 classes, the round icon or the neutral one for the others
+local function classPortrait(t, file)
+	local c = ROUND_TCOORDS[file]
+	if CLASS_ORDER[file] and CLASS_ICON_TCOORDS[file] then
+		t:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+		c = CLASS_ICON_TCOORDS[file]
+	elseif not (c and t:SetTexture(ROUND_CLASSES)) then
+		t:SetTexture(ART .. "portrait-classicon-neutral")
+		c = { 0, 1, 0, 1 }
+	end
+	t:SetTexCoord(c[1], c[2], c[3], c[4])
+end
+
+-- Conquest of Azeroth's class menu (CoA_ClassMenu.lua) shows itself each time the client lists
+-- the classes; our bar replaces it, so it is hidden while our screen is. Its function is never
+-- replaced: only its panel is hidden after it has run. Without our screen it shows as before.
+local function hideServerClassMenu()
+	local menu = _G.CoAClassMenuFrame
+	if not menu then
+		return
+	end
+	if not menu.foreverUIHooked then
+		menu.foreverUIHooked = true
+		G.Hook(menu, "OnShow", function(self)
+			if root:IsVisible() then
+				self:Hide()
+			end
+		end)
+	end
+	menu:Hide()
+end
+-- hooked at once when Conquest of Azeroth's glue is loaded (before ours)
+hideServerClassMenu()
+
 -- ------------------------------------------------------------ Reading the client
 
 -- Races from GetAvailableRaces, indexed like the client's race buttons
@@ -547,7 +784,8 @@ local function readRaces()
 		local _, faction = GetFactionForRace(n)
 		races[n] = {
 			index = n, name = t[i], file = string.upper(t[i + 1] or ""), faction = faction,
-			allowed = client and client.enable and active(client),
+			-- beyond the client's buttons: the availability GetAvailableRaces gives
+			allowed = (client and client.enable and active(client)) or (not client and t[i + 2] == 1),
 		}
 	end
 	return races
@@ -565,14 +803,15 @@ local function readClasses()
 			allowed = client and client.enable and active(client),
 		})
 	end
+	-- camelot's order, then the classes the server adds in the client's order
 	table.sort(list, function(a, b)
-		return (CLASS_ORDER[a.file] or 99) < (CLASS_ORDER[b.file] or 99)
+		return (CLASS_ORDER[a.file] or 100 + a.index) < (CLASS_ORDER[b.file] or 100 + b.index)
 	end)
 	return list
 end
 
 -- Mirrors the client's selection on our buttons, detail boxes and backgrounds
-local function refresh()
+refresh = function()
 	if not CharacterCreate:IsShown() then
 		return
 	end
@@ -590,7 +829,8 @@ local function refresh()
 			count[r.faction] = count[r.faction] + 1
 			local b = raceButton(col, count[r.faction])
 			b.index = r.index
-			applyFileIcon(b, ART .. "bouton-raceicon128-" .. (RACE_FILE[r.file] or "human") .. "-" .. sex(), r.faction == "Horde")
+			applyFileIcon(b, raceIcon("bouton", r.file), r.faction == "Horde" and RACE_FILE[r.file] ~= nil)
+			b.allowed = r.allowed
 			b:State(r.index == raceChoice, r.allowed)
 			b:Show()
 		end
@@ -615,14 +855,16 @@ local function refresh()
 	end
 
 	-- Classes
+	hideServerClassMenu()
 	local list = readClasses()
 	for i, c in ipairs(list) do
 		local b = classButton(i)
 		b.index = c.index
-		applyFileIcon(b, ART .. "bouton-classicon-" .. string.lower(c.file))
+		classIcon(b, c.file)
+		b.allowed = c.allowed
 		b:State(c.index == classChoice, c.allowed)
-		b.name:SetFontObject(G.Font(c.allowed and "GameFontNormalMed2" or "GameFontDisableMed2"))
-		b.name:SetText(c.name)
+		b.label = splitName(c.name)
+		b.name:SetText(b.label)
 		b:Show()
 	end
 	for i = #list + 1, #classButtons do
@@ -637,7 +879,7 @@ local function refresh()
 		factionFrameBox.portrait:SetTexture(ART .. "portrait-charactercreate-icon-" .. string.lower(faction or "alliance") .. "bg")
 		populate(factionFrameBox, { { "space" }, { "title", TEXT.FACTION[faction] }, { "text", TEXT.LORE[faction] }, { "space" } })
 
-		raceFrameBox.portrait:SetTexture(ART .. "portrait-raceicon128-" .. (RACE_FILE[selectedRace.file] or "human") .. "-" .. sex())
+		raceFrameBox.portrait:SetTexture(raceIcon("portrait", selectedRace.file))
 		local rows = { { "space" }, { "title", selectedRace.name }, { "text", TEXT.RACIAL_TRAITS } }
 		local i = 1
 		while _G["ABILITY_INFO_" .. selectedRace.file .. i] do
@@ -650,13 +892,15 @@ local function refresh()
 	end
 	if classFile then
 		local classDisplayName = GetSelectedClass()
-		-- SetPortraitToClassIcon: UI-Classes-Circles and CLASS_ICON_TCOORDS
-		classFrameBox.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-		local c = CLASS_ICON_TCOORDS[string.upper(classFile)]
-		if c then
-			classFrameBox.portrait:SetTexCoord(c[1], c[2], c[3], c[4])
+		classPortrait(classFrameBox.portrait, string.upper(classFile))
+		local rows = { { "space" }, { "title", classDisplayName } }
+		-- a class the server adds may have no description yet
+		local text = GetFlavorText("CLASS_" .. string.upper(classFile), sexChoice)
+		if text and text ~= "" then
+			table.insert(rows, { "text", text })
 		end
-		populate(classFrameBox, { { "space" }, { "title", classDisplayName }, { "text", GetFlavorText("CLASS_" .. string.upper(classFile), sexChoice) }, { "space" } })
+		table.insert(rows, { "space" })
+		populate(classFrameBox, rows)
 	end
 
 	-- UpdateBackgroundOverlays
@@ -692,13 +936,86 @@ local function leftTooltip(b, text)
 	b:SetScript("OnLeave", function() GlueTooltip:Hide() end)
 end
 
+-- ------------------------------------------------------------ Modern models
+
+-- With the client extension wxl-modern-char, a player model of a modern race has its own
+-- settings (9 to 29, up to 45), read and changed through ModernLook_* as in BarberShop.lua:
+-- ModernLook_Open("creation") when the screen shows ("change" for a paid change of appearance,
+-- race or faction), ModernLook_Close() when it hides, so never before CreateCharacter.
+-- ModernLook_State() (revision, modern, options, changes) is read every frame: a new revision
+-- means everything is read again. While modern is set, the rows show the options that have a
+-- choice to make, numbered from 1, in a scrolling list. Without the extension, or when Open or
+-- State answers false, the five 3.3.5 settings are shown (named by wxl-forever-ui).
+local look = { open = false }   -- open: ModernLook_Open answered true; modern: see below
+local modern                    -- { options, offset, rows } while a modern model is shown
+
+local function openLook()
+	look.open, look.revision, modern = false, nil, nil
+	if not (ModernLook_Open and ModernLook_State and ModernLook_Option and ModernLook_Choice and ModernLook_Turn) then
+		return
+	end
+	if G.Truthy(ModernLook_Open(PAID_SERVICE_TYPE and "change" or "creation")) then
+		look.open = true
+	else
+		ModernLook_Close()
+	end
+end
+
+local function closeLook()
+	if look.open then
+		look.open, look.revision, modern = false, nil, nil
+		ModernLook_Close()
+	end
+end
+
+-- Options of the current model that have a choice to make (more than one)
+local function modernOptions()
+	local list = {}
+	local _, _, count = ModernLook_State()
+	for option = 1, tonumber(count) or 0 do
+		local _, _, choices = ModernLook_Option(option)
+		if (tonumber(choices) or 0) > 1 then
+			list[#list + 1] = option
+		end
+	end
+	return list
+end
+
+-- The extension's option shown by row i
+local function optionOf(i)
+	return modern and modern.options[modern.offset + i]
+end
+
+-- Reads ModernLook_State; true when the revision changed since the last read
+local function readLook()
+	if not look.open then
+		return false
+	end
+	local revision, isModern = ModernLook_State()
+	if revision == look.revision then
+		return false
+	end
+	look.revision = revision
+	if G.Truthy(revision) and G.Truthy(isModern) then
+		modern = modern or { offset = 0 }
+		modern.options = (modern.keep and modern.options) or modernOptions()
+	else
+		modern = nil
+	end
+	return true
+end
+
 -- RandomizeAppearanceButton
 local randomAppearance = CreateFrame("Button", "ForeverUICharacterCreateRandomizeButton", container)
 G.SquareIconButton(randomAppearance, "charactercreate-icon-dice", 24, "OVERLAY")
 randomAppearance:SetPoint("TOPLEFT", container, "TOPLEFT", 12, -12)
 local refreshSettings
 randomAppearance:SetScript("OnClick", function()
-	CharacterCreate_Randomize()
+	if modern and ModernLook_Random then
+		ModernLook_Random()
+	else
+		CharacterCreate_Randomize()
+	end
 	refreshSettings()
 end)
 leftTooltip(randomAppearance, TEXT.RANDOMIZE_APPEARANCE)
@@ -747,7 +1064,22 @@ end
 
 -- One row: [<] [box] [>] (DropdownWithSteppersLargeTemplate)
 local rows = {}
-for i = 1, 5 do
+
+-- One step on row i: the extension's option, or the 3.3.5 setting
+local function stepSetting(i, backward)
+	if modern then
+		local option = optionOf(i)
+		if option then
+			ModernLook_Turn(option, backward and -1 or 1)
+		end
+	elseif backward then
+		CharacterCustomization_Left(i)
+	else
+		CharacterCustomization_Right(i)
+	end
+end
+
+local function makeRow(i)
 	local row = CreateFrame("Frame", nil, settings)
 	row.i = i
 	row:SetWidth(ROW_W)
@@ -770,12 +1102,12 @@ for i = 1, 5 do
 	row.text:SetPoint("LEFT", cell, "LEFT", 13, 0)
 	row.text:SetPoint("RIGHT", cell, "RIGHT", -13, 0)
 	local minus = settingArrow(row, "back", function()
-		CharacterCustomization_Left(i)
+		stepSetting(i, true)
 		refreshSettings(i)
 	end)
 	minus:SetPoint("RIGHT", cell, "LEFT", -5, 0)
 	local plus = settingArrow(row, "next", function()
-		CharacterCustomization_Right(i)
+		stepSetting(i, false)
 		refreshSettings(i)
 	end)
 	plus:SetPoint("LEFT", cell, "RIGHT", 4, 0)
@@ -814,6 +1146,10 @@ for i = 1, 5 do
 	row.button:EnableMouseWheel(true)
 	row.button:Hide()
 	rows[i] = row
+	return row
+end
+for i = 1, 5 do
+	makeRow(i)
 end
 
 -- ------------------------------------------------------------ Mode 2: choices
@@ -829,6 +1165,14 @@ local lists = {}
 
 -- Current engine index of setting i (patched client only), or nil
 local function index(i)
+	if modern then
+		local option = optionOf(i)
+		if not option then
+			return nil
+		end
+		local _, at = ModernLook_Option(option)
+		return tonumber(at)
+	end
 	local v = CycleCharCustomization(i, 0)
 	if type(v) == "number" then
 		return v
@@ -966,6 +1310,18 @@ end
 
 -- Moves setting i to choice target (an engine index) by the shortest path
 local function goTo(i, target)
+	if modern then
+		-- from the look held when the list opened: a choice can move other options with it
+		local option, at = optionOf(i), index(i)
+		if option and at and target then
+			if ModernLook_Restore then
+				ModernLook_Restore()
+				at = index(i) or at
+			end
+			ModernLook_Turn(option, target - at)
+		end
+		return
+	end
 	local list = lists[i]
 	if not list then
 		return
@@ -1022,6 +1378,18 @@ end
 
 -- Swatch color { r, g, b } of choice v of setting i, or nil
 local function colorOf(i, v)
+	if modern then
+		local option = optionOf(i)
+		if not (option and v) then
+			return nil
+		end
+		local _, color = ModernLook_Choice(option, v)
+		color = tonumber(color)
+		if not color or color == 0 then
+			return nil
+		end
+		return { math.floor(color / 65536) / 255, math.floor(color / 256) % 256 / 255, color % 256 / 255 }
+	end
 	local kind = SWATCHES[i]
 	local race = kind and v and G.colors and readRaces()[GetSelectedRace()]
 	local t = race and G.colors[race.file]
@@ -1049,6 +1417,11 @@ local function second(...)
 	end
 end
 local function nameOf(i, v)
+	if modern then
+		local option = optionOf(i)
+		local name = option and v and ModernLook_Choice(option, v)
+		return (type(name) == "string" and name ~= "") and name or nil
+	end
 	if not (NAMED[i] and v) then
 		return nil
 	end
@@ -1119,6 +1492,9 @@ menu:SetScript("OnUpdate", function(_, elapsed)
 end)
 
 local function forgetMenu()
+	if modern then
+		modern.keep = nil
+	end
 	isOpen = nil
 	preview = nil
 	menu:Hide()
@@ -1275,6 +1651,13 @@ local function openMenu(row)
 		entries[k]:Hide()
 	end
 	isOpen = { row = row, selected = list[selected] }
+	if modern then
+		-- choices tried from the list start from this look (goTo); the rows stay as they are
+		modern.keep = true
+		if ModernLook_Hold then
+			ModernLook_Hold()
+		end
+	end
 	menu:Show()
 	catcher:Show()
 	paintDropdown(row)
@@ -1324,11 +1707,7 @@ for _, row in ipairs(rows) do
 	-- Mouse wheel on the box: down selects the next choice
 	b:SetScript("OnMouseWheel", function(_, direction)
 		closeMenu(false)
-		if direction < 0 then
-			CharacterCustomization_Right(i)
-		else
-			CharacterCustomization_Left(i)
-		end
+		stepSetting(i, direction >= 0)
 		refreshSettings(i)
 	end)
 end
@@ -1336,18 +1715,101 @@ end
 -- Setting names are the client's (CharacterCreate_OnLoad and
 -- CharacterCreate_UpdateHairCustomization); in mode 2, the choice number.
 -- All lists are recomputed each time: without the engine this is instant.
+-- Modern models: the list scrolls with the wheel over the panel or its bar (MinimalScrollBar)
+local settingsBar = G.MinimalBar(settings)
+settingsBar:SetPoint("TOPLEFT", settings, "TOPRIGHT", 14, -ROW_H)
+settingsBar:SetPoint("BOTTOMLEFT", settings, "BOTTOMRIGHT", 14, 0)
+settingsBar.step = 1
+settingsBar.hideIfUnneeded = true
+settingsBar:Hide()
+settingsBar.onScroll = function(position)
+	if modern and modern.offset ~= position then
+		closeMenu(false)
+		modern.offset = position
+		refreshSettings()
+	end
+end
+settings:EnableMouseWheel(true)
+settings:SetScript("OnMouseWheel", function(_, direction)
+	if modern and settingsBar:IsShown() then
+		settingsBar:MoveTo(settingsBar.position - direction)
+	end
+end)
+-- The state is read every frame while the settings are shown
+settings:SetScript("OnUpdate", function()
+	if readLook() then
+		refreshSettings()
+	end
+end)
+
+-- Rows the screen has room for: from the panel's top to above the name field and the buttons
+local MODERN_BOTTOM, MODERN_LEAST = 200, 3
+local function rowsThatFit()
+	local height = root:GetHeight() or 0
+	if height <= 0 then
+		height = 768
+	end
+	local room = height - 137 - 80 - 20 - MODERN_BOTTOM
+	return math.max(MODERN_LEAST, math.floor((room + ROW_GAP) / (ROW_H + ROW_GAP)))
+end
+
+-- Panel sized for n rows (camelot's height for the five 3.3.5 settings)
+local function sizeSettings(n, gap)
+	settings:SetHeight(n * ROW_H + (n - 1) * ROW_GAP)
+	sizeContainer(360, 80 + n * ROW_H + (n - 1) * gap + 20)
+end
+
+-- Setting names are the client's (CharacterCreate_OnLoad and
+-- CharacterCreate_UpdateHairCustomization); in mode 2, the choice number.
+-- All lists are recomputed each time: without the engine this is instant.
+-- Modern models: the extension's options, names and choice counts.
 refreshSettings = function()
-	local hair, facialHair = GetHairCustomization(), GetFacialHairCustomization()
-	local names = {
-		CHAR_CUSTOMIZATION1_DESC, CHAR_CUSTOMIZATION2_DESC,
-		_G["HAIR_" .. hair .. "_STYLE"], _G["HAIR_" .. hair .. "_COLOR"],
-		_G["FACIAL_HAIR_" .. facialHair],
-	}
+	readLook()
+	local names, count
+	if modern then
+		modern.rows = rowsThatFit()
+		local total = #modern.options
+		modern.offset = math.max(0, math.min(modern.offset, total - modern.rows))
+		count = math.min(total - modern.offset, modern.rows)
+		names = {}
+		for i = 1, count do
+			local name = ModernLook_Option(optionOf(i))
+			names[i] = (type(name) == "string" and name ~= "") and name or (OTHER or "")
+		end
+		settingsBar:Configure(total, modern.rows, modern.offset)
+		sizeSettings(math.max(count, 1), ROW_GAP)
+	else
+		local hair, facialHair = GetHairCustomization(), GetFacialHairCustomization()
+		names = {
+			CHAR_CUSTOMIZATION1_DESC, CHAR_CUSTOMIZATION2_DESC,
+			_G["HAIR_" .. hair .. "_STYLE"], _G["HAIR_" .. hair .. "_COLOR"],
+			_G["FACIAL_HAIR_" .. facialHair],
+		}
+		count = 5
+		settingsBar:Hide()
+		sizeSettings(5, CAMELOT_GAP)
+	end
+	for i = 1, count do
+		if not rows[i] then
+			makeRow(i)
+		end
+	end
 	for i, row in ipairs(rows) do
+		G.SetShown(row, i <= count)
+	end
+	for i = 1, count do
+		local row = rows[i]
 		local v = index(i)
 		if not v then
 			lists[i] = nil
-		else
+		elseif modern then
+			-- choices numbered from 1, in the extension's order
+			local _, _, choices = ModernLook_Option(optionOf(i))
+			lists[i] = {}
+			for k = 1, tonumber(choices) or 0 do
+				lists[i][k] = k
+			end
+		elseif not (isOpen and isOpen.row == row) then
 			lists[i] = compute(i)
 			-- Fallback: the engine value is missing from the computed list
 			if not (lists[i] and rank(lists[i], v)) then
@@ -1615,6 +2077,7 @@ end)
 
 G.HookFunction("CharacterChangeFixup", refresh)
 G.Hook(CharacterCreate, "OnShow", function()
+	openLook()
 	placeEdges()
 	state.mode = 0
 	refresh()
@@ -1623,6 +2086,12 @@ G.Hook(CharacterCreate, "OnShow", function()
 	root:SetScript("OnUpdate", nil)
 	-- Column and class positions can be read only once laid out, so refresh again
 	refresh()
+end)
+
+-- The extension's session ends with the screen: after CreateCharacter, never before
+G.Hook(CharacterCreate, "OnHide", function()
+	closeMenu(false)
+	closeLook()
 end)
 
 -- ------------------------------------------------------------ Short screens
