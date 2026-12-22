@@ -20,7 +20,8 @@ en plus.
   masquée ronde dans `Talents-Main-Ring-c60`, nom, points dépensés dans
   `talents-main-ring-box-c60`), séparateurs verticaux, fond par classe
   `talent-background-<className>` (pas de chevalier de la mort), nuages et
-  particules.
+  particules. Dessous, la pierre `Talents-Background-c60` : pavée jusqu'à la
+  70450, **étirée d'un seul tenant** sur la largeur depuis la 71542.
 - **Nœuds** : carré (sort actif) ou rond (passif), 40 × 40, icône 36 ;
   vert = achetable ou partiel, jaune = au maximum, gris = verrouillé ; le
   chiffre = rang actuel seul.

@@ -370,30 +370,25 @@ function T.panelButton(parent, name, text, width)
 	return b
 end
 
--- Talents-Background-c60 tiled across the page width; when shorter (inspection, no bottom
--- strip) it is cropped at the bottom, not squashed
+-- Talents-Background-c60 stretched across the page width (camelot 71542 drops horizTile:
+-- the 605 px image covers the page in one piece); when shorter (inspection, no bottom strip)
+-- it is cropped at the bottom, not squashed
 local function placeStone(width, height)
 	local background = T.background
 	local e = ForeverUI.AtlasEntry("talents-background-c60")
 	local down = e and (e[4] + (e[5] - e[4]) * (height or G.backgroundH) / G.backgroundH)
-	local x, n = 0, 0
-	while x < width do
-		n = n + 1
-		local t = background.stones[n] or background:CreateTexture(nil, "BACKGROUND")
-		background.stones[n] = t
-		local l = math.min(G.backgroundW, width - x)
-		if e then
-			t:SetTexture(e[1])
-			t:SetTexCoord(e[2], e[2] + (e[3] - e[2]) * l / G.backgroundW, e[4], down)
-		end
-		t:SetWidth(l)
-		t:ClearAllPoints()
-		t:SetPoint("TOPLEFT", background, "TOPLEFT", x, 0)
-		t:SetPoint("BOTTOMLEFT", background, "BOTTOMLEFT", x, 0)
-		t:Show()
-		x = x + l
+	local t = background.stones[1] or background:CreateTexture(nil, "BACKGROUND")
+	background.stones[1] = t
+	if e then
+		t:SetTexture(e[1])
+		t:SetTexCoord(e[2], e[3], e[4], down)
 	end
-	for i = n + 1, #background.stones do background.stones[i]:Hide() end
+	t:SetWidth(width)
+	t:ClearAllPoints()
+	t:SetPoint("TOPLEFT", background, "TOPLEFT", 0, 0)
+	t:SetPoint("BOTTOMLEFT", background, "BOTTOMLEFT", 0, 0)
+	t:Show()
+	for i = 2, #background.stones do background.stones[i]:Hide() end
 end
 
 -- ------------------------------------------------------------ Page
@@ -404,8 +399,7 @@ local function buildPage(book)
 	page:SetPoint("BOTTOM", book, "BOTTOM", 0, G.pageBottom)
 	T.page = page
 
-	-- Talents-Background-c60 repeats horizontally (horizTile): 3.3.5 cannot tile an atlas
-	-- region, so copies are placed side by side
+	-- Talents-Background-c60, one texture stretched over the page (placeStone)
 	local background = CreateFrame("Frame", nil, page)
 	background:SetHeight(G.backgroundH)
 	background:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
