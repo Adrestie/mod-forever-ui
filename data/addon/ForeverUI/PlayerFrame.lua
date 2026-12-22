@@ -30,12 +30,14 @@ frame:SetFrameStrata("LOW")
 frame:SetHitRectInsets(17, 17, 14, 15)
 
 frame.unit = "player"
-frame:SetAttribute("unit", "player")
-frame:SetAttribute("*type1", "target")
--- 3.3.5 uses "menu", not "togglemenu" as recent clients do:
--- SecureActionButton_OnClick then calls self.menu.
-frame:SetAttribute("*type2", "menu")
-frame:RegisterForClicks("AnyUp")
+ForeverUI.OutOfCombat(function()
+	frame:SetAttribute("unit", "player")
+	frame:SetAttribute("*type1", "target")
+	-- 3.3.5 uses "menu", not "togglemenu" as recent clients do:
+	-- SecureActionButton_OnClick then calls self.menu.
+	frame:SetAttribute("*type2", "menu")
+	frame:RegisterForClicks("AnyUp")
+end)
 frame.menu = function(self)
 	ForeverUI.UnitMenu.open(ToggleDropDownMenu, 1, nil, PlayerFrameDropDown, self, 106, 27)
 end
@@ -433,6 +435,25 @@ local function hideDefaultPlayerFrame()
 		return
 	end
 	ForeverUI.Suppress(PlayerFrame)
+	ForeverUI.PlayerFrameFollow()
+end
+
+-- The hidden client frame lies on ours, same size and scale: what other code anchors to
+-- PlayerFrame lands under our frame and follows it when the player moves it. The CoA resource
+-- bar (ascension_coaresources: TOPLEFT on PlayerFrame's BOTTOMLEFT, 86 / -4) fell 29 px left
+-- and 6 px up, at the client's place. PlayerFrame is protected: out of combat only.
+function ForeverUI.PlayerFrameFollow()
+	if not PlayerFrame then
+		return
+	end
+	if InCombatLockdown() and PlayerFrame:IsProtected() then
+		frame.followPending = true
+		return
+	end
+	frame.followPending = nil
+	PlayerFrame:SetScale(frame:GetScale())
+	PlayerFrame:ClearAllPoints()
+	PlayerFrame:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
 end
 
 local function updateAll()
@@ -475,6 +496,9 @@ frame:SetScript("OnEvent", function(self, event, unit)
 		-- Skipped when PLAYER_ENTERING_WORLD came in combat (reload, reconnect): done now
 		if event == "PLAYER_REGEN_ENABLED" then
 			hideDefaultPlayerFrame()
+			if self.followPending then
+				ForeverUI.PlayerFrameFollow()
+			end
 		end
 		updateStatus()
 		updateThreat()
@@ -572,3 +596,10 @@ frame:RegisterEvent("UNIT_TARGET")
 
 ForeverUI.PlayerFrame = frame
 ForeverUI.Layout.Register(frame, "playerframe", L.PLAYERFRAME_EDIT_LABEL, "TOPLEFT", "TOPLEFT", 10, -10)
+-- moved or resized by the player: the hidden client frame follows (scale; the anchor follows
+-- by itself)
+hooksecurefunc(ForeverUI.Layout, "Apply", function(id)
+	if id == "playerframe" then
+		ForeverUI.PlayerFrameFollow()
+	end
+end)
