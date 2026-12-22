@@ -17,6 +17,7 @@ The modern World of Warcraft interface (the "camelot" client), rebuilt for a 3.3
 |---|---|
 | [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (WotLK 3.3.5a) | optional: the 18 statistics, only if you run the server |
 | [mod-pvp-titles-ext](https://github.com/Adrestie/mod-pvp-titles-ext) | optional: rank thresholds and the Dishonored state in the PvP tab |
+| [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (`WarcraftXL.dll` beside `Wow.exe`) | the `wxl-forever-ui` extension: numbered choices and their names at character creation and at the barber |
 
 ## How to install
 
