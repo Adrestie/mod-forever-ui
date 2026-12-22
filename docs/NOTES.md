@@ -1400,6 +1400,7 @@ du grimoire agrandie, et le reste de la liste du 22/12.
 | Griffons / wyvernes | toujours montrés | à leur place par défaut, cachés s'ils dépasseraient de l'écran (`DoesFitOnScreen`, revu une image après un changement de taille ou d'échelle) ; déplacés ou pendant Customize UI, montrés ; les wyvernes de la Horde restent |
 | Fond des talents | `Talents-Background-c60` pavé (`horizTile`) | une seule image étirée sur la page, toujours rognée par le bas chez l'inspecté |
 | Livre des métiers | cadre carré `profession-square-frame` | plus `IconBorder` (`Professions-Slot-Frame`) sur toute la case, métiers principaux et secondaires ; l'image était déjà dans l'archive (fenêtre de fabrication) |
+| Coordonnées de la carte | lignes au ras du bas du panneau | `bottomPadding` 3 : les lignes 3 plus haut |
 | Groupe, vie | masque `-28` | masque `-30` (fichier c60) : il cache la rangée du haut et les 2 dernières colonnes de la barre ; 3.3.5 n'a pas de masque, `SetAtlasFill` rogne ces pixels (`healthClip`) |
 
 `ForeverUI.SetAtlasFill` prend un 5ᵉ argument : `height` (barre étirée en

@@ -45,7 +45,7 @@ local G = {
 	-- common-dropdown-textholder: 54 x 41, sliced by camelot's engine
 	-- (UiTextureAtlasElementSliceData.db2: 16 left, 19 right, none vertically)
 	floorEdgeLeft = 16, floorEdgeRight = 19, floorTextX = 8, floorTextY = -8,
-	coordX = 68, coordY = 2, coordW = 100, coordH = 15,
+	coordX = 68, coordY = 2, coordW = 100, coordH = 15, coordPad = 3,
 	-- maximized mode
 	bannerH = 67, screenEdge = 30, mapRight = 3,
 	barXMaximized = 8 + 2,
@@ -897,7 +897,8 @@ local function refreshFloors()
 end
 
 -- ---------- Coordinates
--- WorldMapCoordsPanelTemplate: two 100 x 15 rows, GameFontHighlightSmall, left-aligned.
+-- WorldMapCoordsPanelTemplate: two 100 x 15 rows, GameFontHighlightSmall, left-aligned; camelot
+-- 71542 gives the panel bottomPadding 3: the rows sit 3 higher above its bottom.
 -- The cursor row shows only while the mouse is over the map, the player row only when
 -- the player is on the displayed map (3.3.5 cannot read the position on another map
 -- without changing the displayed one).
@@ -905,7 +906,7 @@ end
 local function buildCoordinates(map)
 	local c = CreateFrame("Frame", "ForeverUIWorldMapCoords", map)
 	c:SetWidth(G.coordW)
-	c:SetHeight(G.coordH * 2)
+	c:SetHeight(G.coordH * 2 + G.coordPad)
 	c:SetPoint("BOTTOMLEFT", map, "TOPLEFT", G.cardX + G.coordX, G.mapY - G.cardH + G.coordY)
 	local function row()
 		local t = c:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -915,7 +916,7 @@ local function buildCoordinates(map)
 		return t
 	end
 	c.player = row()
-	c.player:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+	c.player:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, G.coordPad)
 	c.cursor = row()
 	c.pending = 0
 	c:SetScript("OnUpdate", function(self, elapsed)
@@ -963,7 +964,7 @@ function W.updateCoordinates()
 	if player then
 		c.cursor:SetPoint("BOTTOMLEFT", c.player, "TOPLEFT", 0, 0)
 	else
-		c.cursor:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+		c.cursor:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, G.coordPad)
 	end
 	if cursor then c.cursor:Show() else c.cursor:Hide() end
 end
