@@ -632,9 +632,10 @@ end
 -- ------------------------------------------------- Target of target
 -- mainline/TargetFrame.xml TargetofTargetFrameTemplate: 120 x 49, TOPRIGHT on the target
 -- frame's BOTTOMRIGHT at (12, 10), portrait 37 x 37 at (5, -5). camelot 70450
--- TargetOfTargetMixin:OnLoad: name centered right of the portrait (2, -1); health bar 70 x 10
--- BOTTOMRIGHT on the RIGHT point at (-5, -3), i.e. TOPLEFT (45, -17.5); power bar 74 x 7 at
--- (-2, -2) of the health bar's BOTTOMLEFT, i.e. (43, -29.5).
+-- TargetOfTargetMixin:OnLoad: name centered right of the portrait (2, -1). camelot 71542: health
+-- bar 70 x 11 BOTTOMRIGHT on the RIGHT point at (-5, -4), i.e. TOPLEFT (45, -17.5), the 70 x 10
+-- fill stretched to 11; power bar 78 x 7 at (-3, -1) of the health bar's BOTTOMLEFT, i.e.
+-- (42, -29.5), the 74 px fill stretched to 78.
 
 local tot = CreateFrame("Button", "ForeverUITargetOfTarget", frame, "SecureUnitButtonTemplate")
 tot:SetWidth(120)
@@ -654,7 +655,7 @@ local totHealth = tot:CreateTexture(nil, "OVERLAY")
 totHealth:SetPoint("TOPLEFT", 45, -17.5)
 
 local totPower = tot:CreateTexture(nil, "OVERLAY")
-totPower:SetPoint("TOPLEFT", 43, -29.5)
+totPower:SetPoint("TOPLEFT", 42, -29.5)
 
 local totArt = tot:CreateTexture(nil, "ARTWORK")
 totArt:SetPoint("CENTER")
@@ -665,6 +666,10 @@ totName:SetWidth(68)
 totName:SetHeight(10)
 totName:SetJustifyH("CENTER")
 totName:SetPoint("TOPLEFT", totPortrait, "TOPRIGHT", 2, -1)
+
+-- camelot 71542 TargetOfTargetMixin:OnLoad: health SetHeight(11), power SetWidth(78)
+local TOT_HEALTH_SIZE = { height = 11 }
+local TOT_POWER_WIDTH = 78
 
 local TOT_POWER = {
 	MANA = "ui-hud-unitframe-targetoftarget-portraiton-bar-mana",
@@ -684,7 +689,7 @@ local function updateTargetOfTarget()
 	if maximum and maximum > 0 then
 		fraction = UnitHealth("targettarget") / maximum
 	end
-	ForeverUI.SetAtlasFill(totHealth, "ui-hud-unitframe-targetoftarget-portraiton-bar-health", fraction)
+	ForeverUI.SetAtlasFill(totHealth, "ui-hud-unitframe-targetoftarget-portraiton-bar-health", fraction, nil, TOT_HEALTH_SIZE)
 
 	local powerType, powerToken = UnitPowerType("targettarget")
 	local powerMax = UnitPowerMax("targettarget", powerType)
@@ -692,7 +697,7 @@ local function updateTargetOfTarget()
 	if powerMax and powerMax > 0 then
 		powerFraction = UnitPower("targettarget", powerType) / powerMax
 	end
-	ForeverUI.SetAtlasFill(totPower, TOT_POWER[powerToken or ""] or TOT_POWER.MANA, powerFraction)
+	ForeverUI.SetAtlasFill(totPower, TOT_POWER[powerToken or ""] or TOT_POWER.MANA, powerFraction, TOT_POWER_WIDTH)
 
 	totName:SetText(UnitName("targettarget"))
 	SetPortraitTexture(totPortrait, "targettarget")

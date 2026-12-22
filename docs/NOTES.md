@@ -1382,6 +1382,26 @@ Pas de liseré d'objet de quête ni de monnaie : 3.3.5 ne les signale pas
 (`GetLootSlotInfo` ne rend ni `isQuestItem` ni `currencyID`). La place par défaut
 de camelot (16, -116) est fixe : la fenêtre n'est pas dans Customize UI.
 
+### 1.15 Mise à jour camelot 1.60.1.71542 (2026-12-22)
+
+Sources : `F:\wow-ui-source-forever` (71542) contre les addons 70450 de
+wow.export. Les atlas 71542 ont été relus dans le CASC du client Forever, en
+lecture seule (`atlas_dump_71542.json` à côté de l'extraction 70450) : aucun
+atlas que l'addon emploie n'a changé de taille. Maitre a choisi le 22/12/2026
+ce qui est repris ; laissés comme avant : la largeur des listes déroulantes,
+la case du sac à composants, l'icône du sac de la barre, la première ouverture
+du grimoire agrandie, et le reste de la liste du 22/12.
+
+| Élément | 70450 | 71542, repris |
+|---|---|---|
+| Cible de la cible | vie 70 × 10, ressource 74 × 7 à (43, −29,5) | vie **11** de haut (l'atlas de 10 étiré), ressource **78** de large à (42, −29,5) |
+| Familier (art de la cible de la cible) | vie 70 × 10, ressource à (43, −29,5) | comme la cible de la cible : vie 11, ressource 78 à (42, −29,5) ; camelot met 77, Maitre a choisi 78 |
+| Groupe, vie | masque `-28` | masque `-30` (fichier c60) : il cache la rangée du haut et les 2 dernières colonnes de la barre ; 3.3.5 n'a pas de masque, `SetAtlasFill` rogne ces pixels (`healthClip`) |
+
+`ForeverUI.SetAtlasFill` prend un 5ᵉ argument : `height` (barre étirée en
+hauteur) et `clipRight` / `clipTop` / `clipBottom` (pixels qu'un masque de la
+source cacherait).
+
 ---
 
 ## 2. Ce que 3.3.5 ne sait pas faire

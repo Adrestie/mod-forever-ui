@@ -11,6 +11,12 @@ local FRAME_ART = "ui-hud-unitframe-targetoftarget-portraiton"
 local THREAT_ART = "ui-hud-unitframe-targetoftarget-portraiton-incombat"
 local ATTACK_ART = "ui-hud-unitframe-targetoftarget-portraiton-status"
 local HEALTH_FILL = "ui-hud-unitframe-targetoftarget-portraiton-bar-health"
+-- camelot 71542 PetFrameMixin:OnLoad: health bar SetHeight(11) at (3, -5) of the portrait's RIGHT,
+-- power bar (-3, -1) under it, 77 wide; with the target-of-target art the bars follow that
+-- frame (TargetFrame.lua): TOPLEFT (45, -17.5) and (42, -29.5), power 78 wide (Maitre,
+-- 22/12/2026: same width as the target of target).
+local HEALTH_SIZE = { height = 11 }
+local POWER_WIDTH = 78
 local POWER_FILL = {
 	MANA = "ui-hud-unitframe-targetoftarget-portraiton-bar-mana",
 	RAGE = "ui-hud-unitframe-targetoftarget-portraiton-bar-rage",
@@ -61,7 +67,7 @@ local healthFill = frame:CreateTexture(nil, "OVERLAY")
 healthFill:SetPoint("TOPLEFT", 45, -17.5)
 
 local powerFill = frame:CreateTexture(nil, "OVERLAY")
-powerFill:SetPoint("TOPLEFT", 43, -29.5)
+powerFill:SetPoint("TOPLEFT", 42, -29.5)
 
 local art = frame:CreateTexture(nil, "ARTWORK")
 art:SetPoint("CENTER")
@@ -86,11 +92,11 @@ nameText:SetJustifyV("BOTTOM")
 nameText:SetPoint("TOPLEFT", portrait, "TOPRIGHT", 2, -1)
 
 local healthText = frame:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
-healthText:SetPoint("CENTER", frame, "TOPLEFT", 45 + 35, -17.5 - 5)
+healthText:SetPoint("CENTER", frame, "TOPLEFT", 45 + 35, -17.5 - 5.5)
 healthText:Hide()
 
 local powerText = frame:CreateFontString(nil, "OVERLAY", "TextStatusBarText")
-powerText:SetPoint("CENTER", frame, "TOPLEFT", 43 + 37, -29.5 - 3.5)
+powerText:SetPoint("CENTER", frame, "TOPLEFT", 42 + POWER_WIDTH / 2, -29.5 - 3.5)
 powerText:Hide()
 
 local hitText = frame:CreateFontString(nil, "OVERLAY", "NumberFontNormalHuge")
@@ -128,7 +134,7 @@ local function updateHealth()
 	if maximum and maximum > 0 then
 		fraction = UnitHealth(unit) / maximum
 	end
-	ForeverUI.SetAtlasFill(healthFill, HEALTH_FILL, fraction)
+	ForeverUI.SetAtlasFill(healthFill, HEALTH_FILL, fraction, nil, HEALTH_SIZE)
 end
 
 local function updatePower()
@@ -139,7 +145,7 @@ local function updatePower()
 	if maximum and maximum > 0 then
 		fraction = UnitPower(unit, powerType) / maximum
 	end
-	ForeverUI.SetAtlasFill(powerFill, POWER_FILL[powerToken or ""] or POWER_FILL.MANA, fraction)
+	ForeverUI.SetAtlasFill(powerFill, POWER_FILL[powerToken or ""] or POWER_FILL.MANA, fraction, POWER_WIDTH)
 end
 
 -- Bar text follows petStatusText, and shows on hover

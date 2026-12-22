@@ -45,7 +45,11 @@ local P = {
 	-- ({ x, y } or { x, y, width }). Normal: camelot/PartyMemberFrame.lua ArtLayoutInfo.Player
 	-- (1.60.1.70450). Vehicle: mainline's, kept as before (70450 puts its health bar at the
 	-- mana bar's y, -29, which looks like a copy slip).
+	-- healthClip: what camelot 71542's health mask hides (OffsetXMask -30, OffsetYMask 3 on
+	-- ui-hud-unitframe-party-portraiton-bar-health-mask-c60, 128 x 16, opaque from column 27 to
+	-- 97 and row 4 to 12): the bar's top row and its last 2 columns. 3.3.5 has no MaskTexture.
 	player = { art = { 1, -2 }, glow = { 1, -1 }, status = { -1, -1 }, health = { 47, -20, 70 },
+		healthClip = { clipTop = 1, clipRight = 2 },
 		resource = { 45, -31, 73 }, name = { 48, -7, 55 } },
 	vehicle = { art = { 0, 0 }, glow = { -4, 4 }, status = { -3, 3 }, health = { 48, -18, 67 },
 		resource = { 45, -29, 70 }, name = { 49, -6, 56 } },
@@ -333,7 +337,7 @@ local function updateArt(m)
 	place(m.glow, m.vehicle and P.vehicleGlow or P.glow, geo.glow[1], geo.glow[2], m)
 	place(m.status, m.vehicle and P.vehicleStatus or P.status, geo.status[1], geo.status[2], m)
 	m.health:ClearAllPoints()
-	m.health:SetPoint("TOPLEFT", m, "TOPLEFT", geo.health[1], geo.health[2])
+	m.health:SetPoint("TOPLEFT", m, "TOPLEFT", geo.health[1], geo.health[2] - (geo.healthClip and geo.healthClip.clipTop or 0))
 	m.resource:ClearAllPoints()
 	m.resource:SetPoint("TOPLEFT", m, "TOPLEFT", geo.resource[1], geo.resource[2])
 	m.name:ClearAllPoints()
@@ -375,7 +379,7 @@ local function updateHealth(m)
 	else
 		shown = 1
 	end
-	ForeverUI.SetAtlasFill(m.health, atlas, shown, geo.health[3])
+	ForeverUI.SetAtlasFill(m.health, atlas, shown, geo.health[3], geo.healthClip)
 	m.health:SetDesaturated(not connected)
 	m.healthText:ClearAllPoints()
 	m.healthText:SetPoint("CENTER", m, "TOPLEFT", geo.health[1] + geo.health[3] / 2, geo.health[2] - 5)

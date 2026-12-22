@@ -36,7 +36,12 @@ end
 
 -- Left-to-right fill: the rectangle is cropped to the fraction. fullWidth: width at 100 %.
 -- The client rejects a zero width, so the texture is hidden instead.
-function ForeverUI.SetAtlasFill(texture, name, fraction, fullWidth)
+-- options (optional): height = bar height when the source stretches the fill (atlas height
+-- otherwise); clipRight / clipTop / clipBottom = pixels of the bar that the source's
+-- MaskTexture hides (3.3.5 has none): the fill stops clipRight short of the full width and
+-- loses clipTop / clipBottom rows, cut from the texture too. The caller anchors the texture
+-- clipTop lower.
+function ForeverUI.SetAtlasFill(texture, name, fraction, fullWidth, options)
 	local e = entry(name)
 	if not e then
 		texture:Hide()
@@ -49,16 +54,26 @@ function ForeverUI.SetAtlasFill(texture, name, fraction, fullWidth)
 		fraction = 1
 	end
 
-	local width = (fullWidth or e[6]) * fraction
+	local full = fullWidth or e[6]
+	local height = options and options.height or e[7]
+	local width = full * fraction
+	local clipRight = options and options.clipRight
+	if clipRight and width > full - clipRight then
+		width = full - clipRight
+	end
 	if width < 1 then
 		texture:Hide()
 		return true
 	end
 
+	local clipTop = options and options.clipTop or 0
+	local clipBottom = options and options.clipBottom or 0
+	local v = e[5] - e[4]
 	texture:SetTexture(e[1])
-	texture:SetTexCoord(e[2], e[2] + (e[3] - e[2]) * fraction, e[4], e[5])
+	texture:SetTexCoord(e[2], e[2] + (e[3] - e[2]) * width / full,
+		e[4] + v * clipTop / height, e[5] - v * clipBottom / height)
 	texture:SetWidth(width)
-	texture:SetHeight(e[7])
+	texture:SetHeight(height - clipTop - clipBottom)
 	texture:Show()
 	return true
 end
