@@ -404,7 +404,11 @@ function B.build(pane)
 	end)
 	frame:HookScript("OnHide", function()
 		deferred:Hide()
-		CloseBattlefield()
+		-- a battlemaster's list (BattlefieldFrame) open at the same time uses the same session:
+		-- left open
+		if not (BattlefieldFrame and BattlefieldFrame:IsShown()) then
+			CloseBattlefield()
+		end
 	end)
 
 	B.update()
