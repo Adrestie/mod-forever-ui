@@ -1,0 +1,113 @@
+// This file is part of mod-forever-ui.
+//
+// This program is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General
+// Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along
+// with this program. If not, see <http://www.gnu.org/licenses/>.
+
+// wxl-forever-ui: the WarcraftXL extension that gives ForeverUI the appearance indexes and
+// names (see Functions.hpp). No byte of the game is changed: the two functions are registered
+// under the names of the originals, which they call, through two points WarcraftXL chains
+// between extensions:
+//   * FrameXML_CreateFrames (0x814340), the last call before an interface is loaded on a fresh
+//     script context: the glue screens', the game's, again after each /reload and each return to
+//     the character list. The client registered its own functions just before, so ours replace
+//     them for the whole life of the context.
+//   * the check of script callbacks (0x86B5A0), which refuses any function outside Wow.exe: ours
+//     pass, every other pointer goes on to the next link.
+
+#include "Functions.hpp"
+#include "wxl/PluginApi.h"
+
+#include <cstddef>
+#include <cstring>
+
+namespace
+{
+    constexpr const char* kName = "wxl-forever-ui";
+
+    constexpr uintptr_t kInterfaceLoad      = 0x00814340;  ///< FrameXML_CreateFrames
+    constexpr uintptr_t kValidateCallback   = 0x0086B5A0;  ///< the callback check
+    constexpr uintptr_t kRegisterFunction   = 0x00817F90;  ///< FrameScript_RegisterFunction
+
+    using InterfaceLoadFn = int(__cdecl*)(const char* toc, const char* addOn, void* md5, void* status);
+    using ValidateFn      = void(__cdecl*)(uintptr_t function);
+    using RegisterFn      = void(__cdecl*)(const char* name, int(__cdecl* function)(void*));
+
+    const WXL_Api*  g_api = nullptr;
+    InterfaceLoadFn g_load = nullptr;
+    ValidateFn      g_validate = nullptr;
+
+    bool Ours(uintptr_t function)
+    {
+        return function == reinterpret_cast<uintptr_t>(&foreverui::CycleCharCustomization)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::GetBarberShopStyleInfo);
+    }
+
+    void __cdecl OnValidate(uintptr_t function)
+    {
+        if (Ours(function)) return;
+        g_validate(function);
+    }
+
+    bool Names(const char* toc, const char* file) { return toc && std::strstr(toc, file); }
+
+    int __cdecl OnInterfaceLoad(const char* toc, const char* addOn, void* md5, void* status)
+    {
+        const RegisterFn reg = reinterpret_cast<RegisterFn>(kRegisterFunction);
+        // Each function goes only where the client has its original: the creation screen is a
+        // glue screen, the barber is in the game.
+        if (Names(toc, "GlueXML.toc"))
+            reg("CycleCharCustomization", &foreverui::CycleCharCustomization);
+        else if (Names(toc, "FrameXML.toc"))
+            reg("GetBarberShopStyleInfo", &foreverui::GetBarberShopStyleInfo);
+        return g_load(toc, addOn, md5, status);
+    }
+}
+
+extern "C" __declspec(dllexport) const WXL_PluginInfo* __cdecl WXL_Query(void)
+{
+    static const WXL_PluginInfo info = { sizeof(WXL_PluginInfo), WXL_API_VERSION, kName, 1, WXL_CLIENT_BUILD };
+    return &info;
+}
+
+extern "C" __declspec(dllexport) int __cdecl WXL_Load(const WXL_Api* api)
+{
+    g_api = api;
+    if (api->structSize < offsetof(WXL_Api, HookAttach) + sizeof(void*))
+    {
+        api->Log(WXL_LOG_ERROR, kName, "not active: WarcraftXL too old (no HookAttach)");
+        return 1;
+    }
+    const char* which = nullptr;
+    if (!foreverui::OriginalsUnchanged(&which))
+    {
+        // a Wow.exe patched by ForeverUIPatcher (it already gives these values), another build,
+        // or a hook already placed there
+        api->Log(WXL_LOG_WARN, kName, "not active: %s is not the original code (Wow.exe patched by ForeverUIPatcher, other build, or already hooked)", which);
+        return 1;
+    }
+    if (!api->HookAttach("ForeverUI.ValidateFunction", kValidateCallback, reinterpret_cast<void*>(&OnValidate),
+                         reinterpret_cast<void**>(&g_validate), WXL_HOOK_DEFAULT_PRIORITY))
+    {
+        api->Log(WXL_LOG_ERROR, kName, "not active: the callback check could not be hooked");
+        return 1;
+    }
+    if (!api->HookAttach("ForeverUI.LoadInterface", kInterfaceLoad, reinterpret_cast<void*>(&OnInterfaceLoad),
+                         reinterpret_cast<void**>(&g_load), WXL_HOOK_DEFAULT_PRIORITY))
+    {
+        // the callback check lets our two pointers through, but nothing registers them: harmless
+        api->Log(WXL_LOG_ERROR, kName, "not active: the interface load could not be hooked");
+        return 1;
+    }
+    api->Log(WXL_LOG_INFO, kName, "ready: CycleCharCustomization and GetBarberShopStyleInfo give the appearance indexes and names");
+    return 1;
+}

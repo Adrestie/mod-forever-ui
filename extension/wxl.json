@@ -1,0 +1,15 @@
+{
+  "manifest": 1,
+  "extension": {
+    "id": "wxl-forever-ui",
+    "version": "1.0.0",
+    "abi": "1.1",
+    "entry": "wxl-forever-ui.dll",
+    "assets": [],
+    "requires": {},
+    "conflicts": [],
+    "hooks": [ { "target": "0x00814340" }, { "target": "0x0086B5A0" } ]
+  },
+  "listing": { "title": "ForeverUI", "tagline": "Appearance indexes and names for ForeverUI's character creation and barber." },
+  "license": "GPL-2.0-or-later"
+}

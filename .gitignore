@@ -5,3 +5,5 @@ __pycache__/
 !/tools/patcher/
 # the .png previews of the art stay local
 /data/art/**/*.png
+# the extension's build files
+/extension/obj/

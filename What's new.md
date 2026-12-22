@@ -183,9 +183,11 @@ client's language: English, French, German, Spanish and Russian are provided.
 - **SQL file** (`data/sql/db-world/foreverui_statistics.sql`): lets the server
   count the boss kills of the added statistics; the installer applies it with
   the worldserver folder.
-- **`Wow.exe` patch** (`tools/patcher/ForeverUIPatcher.exe`): numbered
-  appearance choices at character creation and the barber; Restore gives the
-  original file back.
+- **WarcraftXL extension** (`extension/wxl-forever-ui.dll`): numbered
+  appearance choices at character creation and the barber, with their names in
+  the client's language, without changing `Wow.exe`. It replaces the former
+  `Wow.exe` patch (`tools/patcher/ForeverUIPatcher.exe`, kept for now to
+  restore a patched file), and stays out if `Wow.exe` is still patched.
 - With [mod-pvp-titles-ext](https://github.com/Adrestie/mod-pvp-titles-ext) on
   the server, the PvP tab shows the rank thresholds and the Dishonored state,
   with its debuff.

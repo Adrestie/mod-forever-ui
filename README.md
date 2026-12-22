@@ -24,7 +24,7 @@ The modern World of Warcraft interface (the "camelot" client), rebuilt for a 3.3
 2. Close the game, and stop the worldserver if you run it.
 3. Run `installer.exe`, give it this folder and the game folder (and the worldserver and MySQL folders only if you run the server), click **Check**, then **Install**.
 4. Start the game and check that **ForeverUI** is enabled in the AddOns list. Nothing to rebuild.
-5. Optional: `tools/patcher/ForeverUIPatcher.exe` patches `Wow.exe` so that character creation and the barber list the choices by name.
+5. Optional, with [WarcraftXL](https://github.com/VIXAL-OS/wxl-core): copy `extension/wxl-forever-ui.dll` and `extension/wxl.json` into `Extensions\wxl-forever-ui\` in the game folder, game closed, so that character creation and the barber number the choices and list them by name (see `extension/README.md`). `Wow.exe` is not changed.
 
 ## How to update
 
@@ -32,7 +32,7 @@ Same steps with the new version's folder, choosing **Update** instead of **Insta
 
 ## How to uninstall
 
-Same steps, choosing **Remove**. The `Wow.exe` patch is undone with `ForeverUIPatcher.exe` (**Restore**); the addon's settings stay in `WTF\Account\<account>\SavedVariables\ForeverUI.lua`.
+Same steps, choosing **Remove**, then remove `Extensions\wxl-forever-ui\` if you added it. A `Wow.exe` patched by the former `tools/patcher/ForeverUIPatcher.exe` is restored with it (**Restore**). The addon's settings stay in `WTF\Account\<account>\SavedVariables\ForeverUI.lua`.
 
 ## Commands
 
