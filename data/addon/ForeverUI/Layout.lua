@@ -102,11 +102,20 @@ end
 
 -- Place the frame at its saved position and size, or at the default ones. The offsets shrink
 -- with the size, so the anchor stays at the same place on screen.
+Layout.pending = {}
+
 function Layout.Apply(id)
 	local system = Layout.systems[id]
 	if not system then
 		return false
 	end
+
+	-- A secure frame (unit frames, bars) cannot move in combat: placed once combat ends.
+	if InCombatLockdown() and system.frame.IsProtected and system.frame:IsProtected() then
+		Layout.pending[id] = true
+		return false
+	end
+	Layout.pending[id] = nil
 
 	local p = Layout.Anchor(id)
 	local scale = Layout.Scale(id)
@@ -372,7 +381,12 @@ watcher:RegisterEvent("PLAYER_LOGIN")
 watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
 watcher:SetScript("OnEvent", function(_, event)
 	if not lowered then lowered = lowerClientFrames() end
-	if event ~= "PLAYER_LOGIN" then return end
+	if event ~= "PLAYER_LOGIN" then
+		for id in pairs(Layout.pending) do
+			Layout.Apply(id)
+		end
+		return
+	end
 	for _, id in ipairs(Layout.order) do
 		Layout.Apply(id)
 	end

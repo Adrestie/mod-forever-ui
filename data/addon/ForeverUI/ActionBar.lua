@@ -359,8 +359,10 @@ local function clearBonusArt()
 		return
 	end
 
-	if bar.EnableMouse then
+	-- once, out of combat: it parents secure buttons, and this runs on every page change
+	if bar.EnableMouse and not bar.foreverMouseOff and not InCombatLockdown() then
 		bar:EnableMouse(false)
+		bar.foreverMouseOff = true
 	end
 
 	local regions = { bar:GetRegions() }

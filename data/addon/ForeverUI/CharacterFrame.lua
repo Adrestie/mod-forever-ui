@@ -1625,6 +1625,11 @@ if hooksecurefunc and type(_G["TogglePVPFrame"]) == "function" then
 		if not CharacterFrame then
 			return
 		end
+		-- protected once its pet screen holds secure buttons: no show or hide in combat
+		if InCombatLockdown() and CharacterFrame:IsProtected() then
+			UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.1, 0.1, 1)
+			return
+		end
 		if not CharacterFrame:IsShown() and ShowUIPanel then
 			ShowUIPanel(CharacterFrame)
 		end
@@ -1906,6 +1911,11 @@ function ForeverUI.ToggleCharacterTab(key)
 
 	local group = TAB_CREATED_SCREENS[key]
 	if not group or (COMPANION_KIND[key] and GetNumCompanions(COMPANION_KIND[key]) == 0) then
+		return
+	end
+	if InCombatLockdown() and frame:IsProtected() and not (frame:IsShown()
+			and ForeverUI.Panes.CurrentGroup() ~= group) then
+		UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1, 0.1, 0.1, 1)
 		return
 	end
 	if frame:IsShown() and ForeverUI.Panes.CurrentGroup() == group then
