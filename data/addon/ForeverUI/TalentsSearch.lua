@@ -249,6 +249,13 @@ local function createMarker(b)
 		GameTooltip:Show()
 	end)
 	hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- the marker covers a corner of the node: a click there is the node's (point spent,
+	-- preview, link), its tooltip staying the marker's
+	hover:SetScript("OnMouseUp", function(self, button)
+		if b.Click and self:IsMouseOver() then
+			b:Click(button)
+		end
+	end)
 	m.hover = hover
 	-- GlowAnim: 0 -> 0.5 in 1 s, then 0.5 -> 0 in 1 s, looping
 	m:SetScript("OnUpdate", function(self, elapsed)
