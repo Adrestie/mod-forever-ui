@@ -235,7 +235,6 @@ local function updateArt()
 		powerFill:ClearAllPoints()
 		powerFill:SetPoint("TOPLEFT", layout.power[1], layout.power[2])
 		powerFill:Show()
-		powerText:Show()
 	else
 		powerFill:Hide()
 		powerText:Hide()
@@ -306,7 +305,12 @@ local function updateTexts()
 	healthText:SetText(format(UnitHealth("target"), UnitHealthMax("target")))
 	powerText:SetText(format(UnitPower("target", powerType), UnitPowerMax("target", powerType)))
 	healthText:Show()
-	powerText:Show()
+	-- no number where the frame has no power bar ("minus" art)
+	if (BAR_LAYOUT[frame.barKind or "normal"] or BAR_LAYOUT.normal).showPower then
+		powerText:Show()
+	else
+		powerText:Hide()
+	end
 end
 
 local function updateName()
@@ -464,7 +468,11 @@ end
 
 -- animate: false on a target change (camelot SetActiveNoAnimation)
 local function updateComboPoints(animate)
-	local count = (UnitExists("target") and GetComboPoints("player", "target")) or 0
+	-- in a vehicle that builds them (Oculus, Malygos drakes) the points are the vehicle's, as the
+	-- client reads them from PlayerFrame.unit
+	local owner = (UnitHasVehicleUI and UnitHasVehicleUI("player") and UnitExists("vehicle"))
+		and "vehicle" or "player"
+	local count = (UnitExists("target") and GetComboPoints(owner, "target")) or 0
 	placeComboPoints()
 	local first = COMBO_COUNT - count + 1
 	for i, point in ipairs(combo.dots) do
