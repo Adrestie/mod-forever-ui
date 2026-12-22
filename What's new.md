@@ -57,7 +57,10 @@ client's language: English, French, German, Spanish and Russian are provided.
 ## Around the screen
 
 - **Minimap** in its modern frame: clock, calendar, player coordinates, and the
-  arrows at its edge resized for the larger map.
+  arrows at its edge resized for the larger map. Other addons' minimap buttons
+  sit on its ring at their usual size, click over their whole surface and follow
+  the cursor around the ring when dragged; ForeverUI remembers where they are
+  dropped.
 - **Buffs and debuffs** with their timers, weapon enchants and consolidated
   buffs.
 - **Chat**: the modern layout, a button column, a thin scroll bar with a

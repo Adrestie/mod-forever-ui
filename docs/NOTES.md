@@ -1369,6 +1369,30 @@ par `chr(92)`, jamais les taper.
   `-group`, `-guard`) : 3.3.5 garde les siens.
 - **La difficulté d'instance** est replacée mais garde l'art de 3.3.5.
 
+#### Les boutons des autres addons
+
+Un bouton de minimap d'addon (FuBar, LibDBIcon ou code propre) est écrit pour la
+carte de 3.3.5 : enfant de `Minimap` à l'échelle 1, rayon d'environ 80 dans ses
+unités, strate `BACKGROUND` ou `MEDIUM`. Ici la carte a l'échelle 198 / 140 et le
+cluster la strate `LOW`, souris active. Relevé sur AtlasLootFu (FuBar-2.0,
+`MinimapContainer`) : le bouton s'affichait 1,4 fois trop grand, hors de
+l'anneau, et **sous la zone de souris du cluster** (strate `BACKGROUND` < `LOW`)
+: on ne l'attrapait que par ses bords. Son glisser lit `Minimap:GetCenter()`
+(unités de la carte, divisées par 1,41) contre le curseur en unités d'UIParent :
+le centre calculé tombe des centaines de pixels en bas à gauche, et le bouton ne
+balayait qu'un petit arc quel que soit le geste.
+
+`Minimap.lua` adopte donc tout `Button` enfant de `Minimap` ou de
+`MinimapBackdrop` qui n'est ni du client (`MiniMap*`, `Minimap*`,
+`TimeManagerClockButton`, `GameTimeFrame`) ni de ForeverUI : échelle du cluster,
+strate du cluster, niveau de l'anneau + 6, posé sur l'anneau (rayon 100) à
+l'angle que demande son propre `SetPoint` (lu dans la géométrie 3.3.5 : carte de
+140, quel que soit le point d'ancrage). Pendant le glisser l'angle est celui du
+curseur ; l'angle lâché est gardé par nom dans `ForeverUIDB.minimapButtons` et
+prime ensuite sur la valeur de l'addon. Un bouton créé tard est vu par un coup
+d'œil par seconde (le nombre d'enfants comparé). Un bouton que son addon détache
+sur l'écran (ancré ailleurs que sur `Minimap`) est laissé où il est.
+
 ### 1.13 La page de fabrication
 
 La fiche fait 360 de large (493 chez camelot). Le nom du résultat et les outils

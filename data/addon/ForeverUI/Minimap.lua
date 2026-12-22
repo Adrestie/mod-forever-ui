@@ -118,6 +118,22 @@ local RING_ITEMS = {
 	{ name = "MiniMapRecordingButton", angle = 285 },
 }
 
+-- Buttons other addons hang on the minimap (FuBar, LibDBIcon or their own code). They are
+-- written for the 3.3.5 map: a child of Minimap at scale 1, a radius of about 80 in its units,
+-- the BACKGROUND or MEDIUM strata. Here the map has scale 198 / 140 and the cluster the LOW
+-- strata with the mouse on: such a button showed 1.4 times too large outside the ring, under
+-- the cluster's mouse area, and the drag code that reads Minimap:GetCenter() in UIParent units
+-- (FuBar) swung it only over a small arc. So each one is adopted: the cluster's scale, strata
+-- and a level above the ring, put back on the ring at the angle it asks for; while it is
+-- dragged the angle is the cursor's, and the angle where it is dropped is kept (by name) in
+-- ForeverUIDB.minimapButtons, the addon's own saved value no longer counting here.
+local FOREIGN = {
+	LEVEL = 6,            -- above the ring (MinimapBackdrop)
+	SCAN = 1,             -- seconds between two looks for new children
+	-- client and ForeverUI frames: never adopted
+	OWN = { "^MiniMap", "^Minimap", "^ForeverUI", "^TimeManagerClockButton$", "^GameTimeFrame$" },
+}
+
 local PREFIX = "|cff66ccffForeverUI|r "
 local L = ForeverUI.L
 
@@ -330,7 +346,194 @@ local function applyScale(k)
 			childFrame:SetScale(1 / k)
 		end
 	end
+	if M.adoptForeign then
+		M.adoptForeign()
+	end
 end
+
+-- ---------------------------------------------------------------- other addons' buttons
+
+-- math.atan2 in the client; the bench's Lua has only math.atan(y, x)
+local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
+local adopted = {}
+local placing = false
+
+local function isForeign(frame)
+	if adopted[frame] then
+		return true
+	end
+	local kind = frame.GetObjectType and frame:GetObjectType()
+	if kind ~= "Button" and kind ~= "CheckButton" then
+		return false
+	end
+	local name = frame:GetName()
+	if name then
+		for _, pattern in ipairs(FOREIGN.OWN) do
+			if name:find(pattern) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function savedAngles()
+	ForeverUIDB = ForeverUIDB or {}
+	ForeverUIDB.minimapButtons = ForeverUIDB.minimapButtons or {}
+	return ForeverUIDB.minimapButtons
+end
+
+-- The cursor's angle around the map, in degrees (both in the map's own units).
+local function cursorAngle()
+	local map = M.map
+	local mx, my = map:GetCenter()
+	local x, y = GetCursorPosition()
+	local s = map:GetEffectiveScale()
+	if not mx or not x or not s or s == 0 then
+		return nil
+	end
+	return math.deg(atan2(y / s - my, x / s - mx))
+end
+
+-- Fraction of a frame's width and height where an anchor point lies, from its bottom left.
+local POINT_X = { LEFT = 0, RIGHT = 1 }
+local POINT_Y = { TOP = 1, BOTTOM = 0 }
+local function pointFraction(point)
+	point = point or "CENTER"
+	local fx, fy = 0.5, 0.5
+	for word, v in pairs(POINT_X) do
+		if point:find(word) then fx = v end
+	end
+	for word, v in pairs(POINT_Y) do
+		if point:find(word) then fy = v end
+	end
+	return fx, fy
+end
+
+-- The angle an addon's own SetPoint asks for: its button's center from the map's center, in
+-- the 3.3.5 geometry it was written for (map 140 wide, button in the map's units).
+local function askedAngle(button, point, relative, relativePoint, x, y)
+	if relative ~= M.map and relative ~= "Minimap" then
+		return nil
+	end
+	local side = M.map:GetWidth()
+	local px, py = pointFraction(point)
+	local rx, ry = pointFraction(relativePoint or point)
+	local cx = (rx - 0.5) * side + (x or 0) - (px - 0.5) * (button:GetWidth() or 0)
+	local cy = (ry - 0.5) * side + (y or 0) - (py - 0.5) * (button:GetHeight() or 0)
+	if cx == 0 and cy == 0 then
+		return nil
+	end
+	return math.deg(atan2(cy, cx))
+end
+
+local function placeForeign(button, point, relative, relativePoint, x, y)
+	if placing or not M.map then
+		return
+	end
+	local angle
+	if button.foreverDragging then
+		angle = cursorAngle()
+	end
+	local name = button:GetName()
+	if not angle and name then
+		angle = savedAngles()[name]
+	end
+	if not angle then
+		if point then
+			angle = askedAngle(button, point, relative, relativePoint, x, y)
+		else
+			local p, r, rp, ox, oy = button:GetPoint(1)
+			angle = askedAngle(button, p, r, rp, ox, oy)
+		end
+	end
+	if not angle then
+		return          -- placed elsewhere by its addon (e.g. detached on the screen): left there
+	end
+	button.foreverAngle = angle
+	placing = true
+	placeOnRing(button, M.map, angle)
+	placing = false
+end
+
+-- Scale, strata and level of the cluster's buttons, set again at each look: their addon or
+-- the quest layer may change them.
+local function fitForeign(button)
+	local cluster, parent = M.cluster, button:GetParent()
+	local ps = parent and parent:GetEffectiveScale()
+	if ps and ps > 0 then
+		button:SetScale(cluster:GetEffectiveScale() / ps)
+	end
+	button:SetFrameStrata(cluster:GetFrameStrata())
+	local backdrop = _G["MinimapBackdrop"]
+	button:SetFrameLevel((backdrop and backdrop:GetFrameLevel() or button:GetFrameLevel())
+		+ FOREIGN.LEVEL)
+end
+
+local function adopt(button)
+	if not adopted[button] then
+		adopted[button] = true
+		hooksecurefunc(button, "SetPoint", placeForeign)
+		button:HookScript("OnDragStart", function(self) self.foreverDragging = true end)
+		local function drop(self)
+			if not self.foreverDragging then
+				return
+			end
+			self.foreverDragging = nil
+			local name = self:GetName()
+			if name and self.foreverAngle then
+				savedAngles()[name] = self.foreverAngle
+			end
+		end
+		button:HookScript("OnDragStop", drop)
+		button:HookScript("OnMouseUp", drop)
+		button:HookScript("OnHide", drop)
+	end
+	fitForeign(button)
+	placeForeign(button)
+end
+
+-- Looks for adoptable buttons among the children of the map and of the ring.
+local function adoptForeign()
+	if not M.map or not M.cluster then
+		return
+	end
+	for _, host in ipairs({ M.map, _G["MinimapBackdrop"] }) do
+		if host then
+			for _, child in ipairs({ host:GetChildren() }) do
+				if isForeign(child) then
+					adopt(child)
+				end
+			end
+		end
+	end
+end
+
+M.adoptForeign = adoptForeign
+M.foreignButtons = adopted
+
+-- A button made late (an addon's own timer, a plugin enabled later): the child counts are
+-- compared once a second, which costs two calls.
+local function childCount()
+	local backdrop = _G["MinimapBackdrop"]
+	return (M.map and M.map:GetNumChildren() or 0) + (backdrop and backdrop:GetNumChildren() or 0)
+end
+
+local scanner = CreateFrame("Frame")
+M.scanner = scanner
+scanner.wait, scanner.count = 0, -1
+scanner:SetScript("OnUpdate", function(self, elapsed)
+	self.wait = self.wait - (elapsed or 0)
+	if self.wait > 0 then
+		return
+	end
+	self.wait = FOREIGN.SCAN
+	local count = childCount()
+	if count ~= self.count then
+		self.count = count
+		adoptForeign()
+	end
+end)
 
 M.applyScale = applyScale
 
