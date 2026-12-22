@@ -359,6 +359,87 @@ local function libraryPresent()
 	return false
 end
 
+-- Race background behind the model (camelot paperdollframe.xml, CharacterModelScene): the four
+-- DressUpBackground-<race> pieces over the scene (under the level strip, down to the pane's
+-- bottom), the TopLeft piece's bottom right at (-79, 129), the right pieces 80 wide, the bottom
+-- ones 130 high, with camelot's texture coordinates; above them UI-Character-Info-RaceBG-Overlay
+-- stretched over the scene, at a race's alpha (71542 SetPaperDollBackgroundOverlayAlpha). They
+-- are regions of the left pane, above its general background and surely below the model (a
+-- child frame would share the model's level); shown with PaperDollFrame, the character page.
+local RACE_BACKGROUND = {
+	right = 80, bottom = 130, edgeX = -79, edgeY = 129,
+	-- left, right, top, bottom
+	coords = {
+		{ 0.171875, 1, 0.0392156862745098, 1 }, { 0, 0.296875, 0.0392156862745098, 1 },
+		{ 0.171875, 1, 0, 0.62 }, { 0, 0.296875, 0, 0.62 },
+	},
+	overlay = "ui-character-info-racebg-overlay",
+	alpha = { HUMAN = 1, DWARF = 0.93, NIGHTELF = 0.5, TROLL = 0.85, ORC = 0.75, SCOURGE = 0.2 },
+	defaultAlpha = 0.85,
+}
+
+local function createRaceBackground(pane)
+	local B = RACE_BACKGROUND
+	-- anchor only: a frame without regions draws nothing
+	local scene = CreateFrame("Frame", nil, pane)
+	scene:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -STRIP_HEIGHT)
+	scene:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", 0, 0)
+	local pieces = {}
+	for i = 1, 4 do
+		local t = pane:CreateTexture(nil, "BORDER")
+		local c = B.coords[i]
+		t:SetTexCoord(c[1], c[2], c[3], c[4])
+		pieces[i] = t
+	end
+	local topLeft, topRight, botLeft, botRight = pieces[1], pieces[2], pieces[3], pieces[4]
+	topLeft:SetPoint("TOPLEFT", scene, "TOPLEFT", 0, 0)
+	topLeft:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", B.edgeX, B.edgeY)
+	topRight:SetWidth(B.right)
+	topRight:SetPoint("TOPRIGHT", scene, "TOPRIGHT", 0, 0)
+	topRight:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, B.edgeY)
+	botLeft:SetHeight(B.bottom)
+	botLeft:SetPoint("BOTTOMLEFT", scene, "BOTTOMLEFT", 0, 0)
+	botLeft:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", B.edgeX, 0)
+	botRight:SetWidth(B.right)
+	botRight:SetHeight(B.bottom)
+	botRight:SetPoint("BOTTOMRIGHT", scene, "BOTTOMRIGHT", 0, 0)
+	local overlay = pane:CreateTexture(nil, "ARTWORK")
+	ForeverUI.SetAtlas(overlay, B.overlay, true)
+	overlay:SetAllPoints(scene)
+	local r = { scene = scene, pieces = pieces, overlay = overlay }
+	pane.raceBackground = r
+	local function follow()
+		local shown = PaperDollFrame and PaperDollFrame:IsShown() and true or false
+		for _, t in ipairs(pieces) do
+			if shown then t:Show() else t:Hide() end
+		end
+		if shown then overlay:Show() else overlay:Hide() end
+	end
+	r.follow = follow
+	if PaperDollFrame then
+		PaperDollFrame:HookScript("OnShow", follow)
+		PaperDollFrame:HookScript("OnHide", follow)
+	end
+	follow()
+end
+
+-- SetPaperDollBackground: the player's race (3.3.5 DressUpTexturePath: dwarf's for a gnome,
+-- orc's for a troll), and the overlay alpha of the race
+local function placeRaceBackground()
+	local r = leftPane and leftPane.raceBackground
+	if not r then
+		return
+	end
+	local texture = DressUpTexturePath and DressUpTexturePath()
+	for i, t in ipairs(r.pieces) do
+		if texture then t:SetTexture(texture .. i) end
+	end
+	local _, file = UnitRace("player")
+	local alpha = RACE_BACKGROUND.alpha[string.upper(file or "")]
+	r.overlay:SetAlpha(alpha or RACE_BACKGROUND.defaultAlpha)
+	r.follow()
+end
+
 -- Creates the left and right panes (backgrounds, stone band, divider) as ForeverUI.Panes hosts
 local function setupPanes(frame)
 	if leftPane then
@@ -373,6 +454,7 @@ local function setupPanes(frame)
 	local backgroundLeft = leftPane:CreateTexture(nil, "BACKGROUND")
 	ForeverUI.SetAtlas(backgroundLeft, ATLAS.backgroundLeft)
 	backgroundLeft:SetPoint("TOPLEFT", leftPane, "TOPLEFT", 0, 0)
+	createRaceBackground(leftPane)
 
 	rightPane = CreateFrame("Frame", "ForeverUICharacterRightPane", frame)
 	rightPane:SetWidth(RIGHT_PANE)
@@ -2122,6 +2204,7 @@ local function applySkin()
 	reapplyPosition(frame)
 	placeCloseButton(frame)
 	placeModel()
+	placeRaceBackground()
 	placeResistances()
 	placeStatistics()
 	placeLevel()

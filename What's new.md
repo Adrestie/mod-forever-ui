@@ -77,7 +77,8 @@ client's language: English, French, German, Spanish and Russian are provided.
 
 ## Character sheet
 
-- The modern window: model, equipment slots, level and class, resistances, and
+- The modern window: model on the background of the character's race (darkened
+  by race as in the modern client), equipment slots, level and class, resistances, and
   the stats on a banded background under category headers. The right pane
   folds away; the side tabs stay in place.
 - Right pane: **character stats**, the **equipment manager** (set cards in the
