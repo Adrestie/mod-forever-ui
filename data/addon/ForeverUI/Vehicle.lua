@@ -89,6 +89,9 @@ local function back()
 	if ForeverUI.StatusBarsUpdate then ForeverUI.StatusBarsUpdate() end
 	-- the stance, pet and totem bars and the right bars kept their places meanwhile
 	if ForeverUI.MultiBars then ForeverUI.MultiBars.Restack() end
+	-- a gryphon that no longer fits the screen (resolution changed meanwhile) stays hidden
+	local caps = ForeverUI.ActionBarEndCaps
+	if caps and caps.update then caps.update() end
 end
 
 local watcher = CreateFrame("Frame")

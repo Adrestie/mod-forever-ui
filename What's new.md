@@ -41,7 +41,9 @@ client's language: English, French, German, Spanish and Russian are provided.
 ## Bars
 
 - **Action bar**: the client's buttons in the modern style with all their
-  states, the page number block, the two gryphons. The button art reaches every
+  states, the page number block, the two gryphons (wyverns for the Horde; at
+  their default place, a gryphon that would stick out of the screen hides). The
+  button art reaches every
   action button, the secondary bars included, and the stance and form bar
   slides in as in the client.
 - **Stance bar** (forms, auras, aspects) and **pet bar**, on the small modern

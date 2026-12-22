@@ -493,3 +493,65 @@ ForeverUI.Layout.Register(leftCap, "leftgryphon", L.ACTIONBAR_EDIT_LABEL_LEFT_GR
 	-25.5 - holder:GetWidth() + END_CAP_INSET, 2 + END_CAP_DROP)
 ForeverUI.Layout.Register(rightCap, "rightgryphon", L.ACTIONBAR_EDIT_LABEL_RIGHT_GRYPHON, "BOTTOMLEFT", "BOTTOM",
 	0, 2 + END_CAP_DROP)
+
+-- camelot 71542 MainMenuBarEndCapMixin:DoesFitOnScreen: a cap at its default place that would
+-- stick out of the screen hides (no clamp insets on camelot's caps); a cap the player has moved
+-- stays, and every cap shows while Customize UI is open. Layout.Register clamps the caps to
+-- the screen, so the test reads the anchor, not the frame's edges. Checked again a frame after
+-- DISPLAY_SIZE_CHANGED and UI_SCALE_CHANGED (the bars move first), when the defaults change
+-- (BottomBar.lua) and when an edit session opens or closes.
+local Layout = ForeverUI.Layout
+local function capFits(cap, id, left)
+	if not Layout.IsDefault(id) then
+		return true
+	end
+	local p = Layout.Anchor(id)
+	if not p then
+		return true
+	end
+	local k = cap:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	local screen = GetScreenWidth()        -- UIParent units
+	local half = screen / 2
+	local offset = p.x / Layout.Scale(id) * k
+	local width = cap:GetWidth() * k
+	if left then
+		return half + offset - width >= 0
+	end
+	return half + offset + width <= screen
+end
+
+local function updateEndCaps()
+	-- in a vehicle the caps are away (Vehicle.lua), which calls this again on the way back
+	if ForeverUI.VehicleArt then
+		return
+	end
+	for _, c in ipairs({ { leftCap, "leftgryphon", true }, { rightCap, "rightgryphon", false } }) do
+		-- only what this hid comes back: a cap hidden elsewhere (no art) stays hidden
+		local cap = c[1]
+		if not (Layout.editing or capFits(cap, c[2], c[3])) then
+			if cap:IsShown() then
+				cap:Hide()
+				cap.offScreen = true
+			end
+		elseif cap.offScreen then
+			cap.offScreen = nil
+			cap:Show()
+		end
+	end
+end
+ForeverUI.ActionBarEndCaps.update = updateEndCaps
+
+local capWatcher = CreateFrame("Frame")
+capWatcher:Hide()
+capWatcher:RegisterEvent("DISPLAY_SIZE_CHANGED")
+capWatcher:RegisterEvent("UI_SCALE_CHANGED")
+capWatcher:RegisterEvent("PLAYER_ENTERING_WORLD")
+capWatcher:SetScript("OnEvent", function(self) self:Show() end)
+capWatcher:SetScript("OnUpdate", function(self)
+	self:Hide()
+	updateEndCaps()
+end)
+for _, name in ipairs({ "BeginEdit", "Commit", "Revert", "Reset", "SetDefaults" }) do
+	hooksecurefunc(Layout, name, updateEndCaps)
+end
+updateEndCaps()
