@@ -140,7 +140,8 @@ client's language: English, French, German, Spanish and Russian are provided.
 
 ## NPC windows
 
-- Gossip and quest dialogs, **trainers** (categories, description in the
+- Gossip and quest dialogs (a quest with a single reward to choose hands it
+  over without a click), **trainers** (categories, description in the
   tooltip), **flight maps** (the modern maps of Eastern Kingdoms and Kalimdor),
   **stable**, **gem socketing**.
 - **Barber shop** in the modern full-screen layout; with the `Wow.exe` patch,

@@ -1402,6 +1402,7 @@ du grimoire agrandie, et le reste de la liste du 22/12.
 | Livre des métiers | cadre carré `profession-square-frame` | plus `IconBorder` (`Professions-Slot-Frame`) sur toute la case, métiers principaux et secondaires ; l'image était déjà dans l'archive (fenêtre de fabrication) |
 | Coordonnées de la carte | lignes au ras du bas du panneau | `bottomPadding` 3 : les lignes 3 plus haut |
 | « Missing from action bar » | un sort compte comme posé si un de ses rangs l'est | seul le rang le plus haut compte et peut manquer ; les rangs inférieurs ne manquent jamais |
+| Récompense de quête unique | 3.3.5 : il faut cliquer l'objet, sinon `QuestChooseRewardError` (relu dans `patch-frFR-3.MPQ`, `QuestFrame.lua`) | choisie d'office au clic sur Terminer (camelot l'avait déjà à la souris ; la 71542 l'ajoute à la manette) ; texte « Vous recevrez : » |
 | Groupe, vie | masque `-28` | masque `-30` (fichier c60) : il cache la rangée du haut et les 2 dernières colonnes de la barre ; 3.3.5 n'a pas de masque, `SetAtlasFill` rogne ces pixels (`healthClip`) |
 
 `ForeverUI.SetAtlasFill` prend un 5ᵉ argument : `height` (barre étirée en

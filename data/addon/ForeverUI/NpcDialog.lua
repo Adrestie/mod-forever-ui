@@ -193,6 +193,10 @@ end
 -- (the log has its own, QuestLog.lua)
 function D.AfterRewards()
 	if QuestInfoFrame and QuestInfoFrame.questLog then return end
+	-- one choice: "You will receive:" (camelot QuestInfo: REWARD_ITEMS_ONLY), as the quest log
+	if GetNumQuestChoices() == 1 and QuestInfoItemChooseText then
+		QuestInfoItemChooseText:SetText(REWARD_ITEMS_ONLY)
+	end
 	for i = 1, MAX_NUM_ITEMS do
 		local b = _G["QuestInfoItem" .. i]
 		if b and b:IsShown() and b.type then
@@ -301,6 +305,19 @@ function D.SkinQuest()
 	hooksecurefunc("QuestFrame_SetPortrait", D.AfterQuestPortrait)
 	hooksecurefunc("QuestInfo_ShowRewards", D.AfterRewards)
 	hooksecurefunc("QuestFrameProgressItems_Update", D.AfterProgress)
+	-- A single reward to choose is taken without a click (camelot's QuestRewardCompleteButton_OnClick
+	-- and, from 71542, IsQuestCompleteValid: itemChoice = 1). 3.3.5 asks for the choice and stops
+	-- on QuestChooseRewardError. The XML binds the client function itself: the script is wrapped.
+	local b = QuestFrameCompleteQuestButton
+	local complete = b and b:GetScript("OnClick")
+	if complete then
+		b:SetScript("OnClick", function(...)
+			if GetNumQuestChoices() == 1 and QuestInfoFrame then
+				QuestInfoFrame.itemChoice = 1
+			end
+			return complete(...)
+		end)
+	end
 end
 
 -- ------------------------------------------------------------ Book, petition, guild registrar
