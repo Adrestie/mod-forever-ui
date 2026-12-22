@@ -1,6 +1,6 @@
 # wxl-forever-ui
 
-A [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) extension for client 3.3.5a (build 12340). It lets ForeverUI number the appearance choices at character creation and at the barber, and show their names and the current colour. It replaces `tools/patcher/ForeverUIPatcher.exe`: same values, and `Wow.exe` is not changed.
+A [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) extension for client 3.3.5a (build 12340). It lets ForeverUI number the appearance choices at character creation and at the barber, and show their names and the current colour. It replaces the former `ForeverUIPatcher.exe` (removed from the repository; its last version is in the git history): same values, and `Wow.exe` is not changed.
 
 ## What it gives
 
@@ -21,7 +21,7 @@ At load it compares the two original functions with their bytes in an unchanged 
 
 1. Close the game.
 2. Copy `wxl-forever-ui.dll` and `wxl.json` into `Extensions\wxl-forever-ui\` in the game folder (WarcraftXL must be installed).
-3. A `Wow.exe` patched by ForeverUIPatcher already gives these values: the extension then stays out. Restore it with the patcher to use the extension.
+3. A `Wow.exe` patched by the former ForeverUIPatcher already gives these values: the extension then stays out. Put back the copy the patcher saved, `Wow.exe.foreverui.bak`, game closed, to use the extension.
 
 Uninstall: game closed, remove the folder.
 

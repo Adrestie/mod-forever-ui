@@ -198,9 +198,13 @@ client's language: English, French, German, Spanish and Russian are provided.
   the worldserver folder.
 - **WarcraftXL extension** (`extension/wxl-forever-ui.dll`): numbered
   appearance choices at character creation and the barber, with their names in
-  the client's language, without changing `Wow.exe`. It replaces the former
-  `Wow.exe` patch (`tools/patcher/ForeverUIPatcher.exe`, kept for now to
-  restore a patched file), and stays out if `Wow.exe` is still patched.
+  the client's language, without changing `Wow.exe`. It needs
+  [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (WXL), now among the
+  dependencies; without it the choices show without numbers or names. It
+  replaces the former `Wow.exe` patch (`ForeverUIPatcher.exe`), no longer
+  provided: `Wow.exe.foreverui.bak`, the copy the patch saved, puts a patched
+  file back (see `README.md`); the extension stays out while `Wow.exe` is still
+  patched.
 - With [mod-pvp-titles-ext](https://github.com/Adrestie/mod-pvp-titles-ext) on
   the server, the PvP tab shows the rank thresholds and the Dishonored state,
   with its debuff.

@@ -1,8 +1,7 @@
 __pycache__/
 *.pyc
-# the tools stay local: only the patcher is published
+# the tools stay local
 /tools/*
-!/tools/patcher/
 # the .png previews of the art stay local
 /data/art/**/*.png
 # the extension's build files

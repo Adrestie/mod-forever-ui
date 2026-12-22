@@ -17,7 +17,7 @@ The modern World of Warcraft interface (the "camelot" client), rebuilt for a 3.3
 |---|---|
 | [AzerothCore](https://github.com/azerothcore/azerothcore-wotlk) (WotLK 3.3.5a) | optional: the 18 statistics, only if you run the server |
 | [mod-pvp-titles-ext](https://github.com/Adrestie/mod-pvp-titles-ext) | optional: rank thresholds and the Dishonored state in the PvP tab |
-| [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (`WarcraftXL.dll` beside `Wow.exe`) | the `wxl-forever-ui` extension: numbered choices and their names at character creation and at the barber |
+| [WarcraftXL](https://github.com/VIXAL-OS/wxl-core) (WXL: `Wow.exe` 3.3.5a build 12340 loading `WarcraftXL.dll`, extension ABI 1.1) | optional: the `wxl-forever-ui` extension, copied into `Extensions\wxl-forever-ui\` of the game folder, numbers the appearance choices at character creation and at the barber and shows their names. Without it everything else works: each setting shows only its name, and its arrows step through the choices without numbers or names |
 
 ## How to install
 
@@ -33,7 +33,7 @@ Same steps with the new version's folder, choosing **Update** instead of **Insta
 
 ## How to uninstall
 
-Same steps, choosing **Remove**, then remove `Extensions\wxl-forever-ui\` if you added it. A `Wow.exe` patched by the former `tools/patcher/ForeverUIPatcher.exe` is restored with it (**Restore**). The addon's settings stay in `WTF\Account\<account>\SavedVariables\ForeverUI.lua`.
+Same steps, choosing **Remove**, then remove `Extensions\wxl-forever-ui\` if you added it. The former `Wow.exe` patch (`ForeverUIPatcher.exe`) is no longer provided: if you used it, game closed, put back the copy it saved, `Wow.exe.foreverui.bak`, in place of `Wow.exe` (if WarcraftXL was installed after the patch, install it again), or run the patcher of an earlier release with **Restore**. The `wxl-forever-ui` extension stays out while `Wow.exe` is still patched, and says so in `Logs\wxl-core.log`. The addon's settings stay in `WTF\Account\<account>\SavedVariables\ForeverUI.lua`.
 
 ## Commands
 
