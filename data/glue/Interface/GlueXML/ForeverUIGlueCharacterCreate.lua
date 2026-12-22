@@ -553,6 +553,13 @@ end
 -- 10 right of the Horde column to 10 left of Customize, names on two lines in the largest font
 -- that fits the button's pitch. The bar is centred in that room.
 local CLASS_ICON, CLASS_GAP, CLASS_MIN_ICON, CLASS_MIN_GAP, NAME_GAP, CLASS_MARGIN = 66, 30, 36, 10, 50, 20
+-- Inner edges of the bronze drawn by heavybronze-frame-basic (1:1), from the frame's top and
+-- bottom: the rows are centred between these, not in the Frame
+local BRONZE_TOP, BRONZE_BOTTOM = 16, 14
+-- the ring (character-create-icon-frame, opaque to its edge) is 73 for a 66 icon
+local RING_OVER = (73 - 66) / 2 / 66
+-- from the ring's bottom to the name, and from a row's lowest name to the next row's ring
+local NAME_TOP, ROW_GAP = 2, 8
 local function classLayout(n, room)
 	-- one row at camelot's sizes when it fits, as camelot
 	if n * CLASS_ICON + (n - 1) * CLASS_GAP + 2 * CLASS_MARGIN <= room then
@@ -588,7 +595,28 @@ local function arrangeClasses(n)
 		margin = CLASS_MARGIN
 	end
 	local width = math.max(rows == 1 and 900 or 0, rowLine + 2 * margin)
+	-- names: the largest font in which every name fits the pitch
+	local pitch = icon + gap - 4
+	local font = 1
+	for i = 1, n do
+		font = math.max(font, nameFont(classButtons[i].label or "", pitch))
+	end
+	-- real height of each name (1 or 2 lines) in that font, and of each row: ring, icon, name
+	local over = icon * RING_OVER
+	local nameHeight, rowHeight = {}, {}
+	nameMeasure:SetFontObject(G.Font(NAME_FONTS[font][1]))
+	for i = 1, n do
+		nameMeasure:SetText(classButtons[i].label or "")
+		nameHeight[i] = nameMeasure:GetStringHeight() or 0
+		local row = math.floor((i - 1) / step) + 1
+		rowHeight[row] = math.max(rowHeight[row] or 0, 2 * over + icon + NAME_TOP + nameHeight[i])
+	end
+	local content = (rows - 1) * ROW_GAP
+	for r = 1, rows do
+		content = content + (rowHeight[r] or 0)
+	end
 	local height = (rows == 1) and 140 or (rows * buttonHeight + 28)
+	height = math.max(height, content + BRONZE_TOP + BRONZE_BOTTOM + 16)
 	sizeClasses(width, height)
 	classes:ClearAllPoints()
 	if edge and right and width <= room + 0.5 then
@@ -596,22 +624,28 @@ local function arrangeClasses(n)
 	else
 		classes:SetPoint("BOTTOM", raceClass, "BOTTOM")
 	end
-	-- names: the largest font in which every name fits the pitch
-	local pitch = icon + gap - 4
-	local font = 1
-	for i = 1, n do
-		font = math.max(font, nameFont(classButtons[i].label or "", pitch))
+	-- the same room above the first ring as below the last row's lowest name, inside the bronze
+	local y = BRONZE_TOP + (height - BRONZE_TOP - BRONZE_BOTTOM - content) / 2
+	local rowTop = {}
+	for r = 1, rows do
+		rowTop[r] = y + over
+		y = y + (rowHeight[r] or 0) + ROW_GAP
 	end
-	local x0 = (width - rowLine) / 2
-	local top = (height - rows * buttonHeight) / 2
 	for i = 1, n do
 		local b = classButtons[i]
 		b:Resize(icon)
 		b.name:SetWidth(pitch)
+		b.name:SetHeight(nameHeight[i])
+		b.name:SetJustifyV("TOP")
 		b.name:SetFontObject(G.Font(NAME_FONTS[font][b.allowed and 1 or 2]))
+		b.name:ClearAllPoints()
+		b.name:SetPoint("TOP", b, "BOTTOM", 2, -(over + NAME_TOP))
 		local col, row = (i - 1) % step, math.floor((i - 1) / step)
+		-- each row centred on the frame's axis, a shorter last row too
+		local inRow = math.min(step, n - row * step)
+		local x0 = (width - (inRow * icon + (inRow - 1) * gap)) / 2
 		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", classes, "TOPLEFT", x0 + col * (icon + gap), -(top + row * buttonHeight))
+		b:SetPoint("TOPLEFT", classes, "TOPLEFT", x0 + col * (icon + gap), -rowTop[row + 1])
 	end
 	return rows, step, icon, gap, font
 end
