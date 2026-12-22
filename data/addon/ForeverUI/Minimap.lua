@@ -592,6 +592,10 @@ local function build()
 	end
 	cluster:SetHitRectInsets(MOUSE_MARGINS[1], MOUSE_MARGINS[2],
 		MOUSE_MARGINS[3], MOUSE_MARGINS[4])
+	-- The client's cluster takes the mouse (no script of its own): over our 256 x 256 it ate the
+	-- clicks in the empty corners around the ring and left of the zone bar. The map, the bar,
+	-- the buttons, the zoom and the wheel keep their own mouse.
+	cluster:EnableMouse(false)
 
 	suppress(_G["MinimapBorderTop"])
 

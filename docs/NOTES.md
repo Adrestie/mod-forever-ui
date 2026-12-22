@@ -1402,6 +1402,11 @@ défaisait la montée de niveaux de `MinimapQuests.lua`), et la strate `LOW` du 
 n'est posée qu'une fois. La montée de `MinimapQuests.lua` laisse de côté
 `ForeverUIMinimapContainer`, qui doit rester sous la carte qu'il porte.
 
+Le cluster du client prend la souris (sans script à lui) : sur nos 256 x 256 il
+mangeait les clics dans les coins vides autour de l'anneau et à gauche de la barre de
+zone. Sa souris est coupée ; la carte, la barre, les boutons, le zoom et la molette
+gardent la leur.
+
 ### 1.13 La page de fabrication
 
 La fiche fait 360 de large (493 chez camelot). Le nom du résultat et les outils
