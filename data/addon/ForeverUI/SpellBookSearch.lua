@@ -15,7 +15,7 @@ ForeverUI.SpellBookSearch = R
 
 local L = ForeverUI.L
 local TEXT = {
-	instruction = L.SPELLBOOKSEARCH_INSTRUCTIONS,       -- SPELLBOOK_SEARCH_INSTRUCTIONS
+	instruction = L.SPELLBOOKSEARCH_INSTRUCTIONS,       -- COOLDOWN_VIEWER_SETTINGS_SEARCH_INSTRUCTIONS (71542)
 	notOnBar = L.SPELLBOOKSEARCH_NOT_ON_ACTIONBAR, -- SPELLBOOK_SEARCH_NOT_ON_ACTIONBAR
 	exact = L.SPELLBOOKSEARCH_HEADER_EXACT,          -- SPELLBOOK_SEARCH_HEADER_EXACT
 	related = L.SPELLBOOKSEARCH_HEADER_RELATED,    -- SPELLBOOK_SEARCH_HEADER_RELATED
@@ -28,7 +28,7 @@ local TEXT = {
 local MIN_LETTERS = 3                                -- MIN_CHARACTER_SEARCH
 
 local M = {
-	boxW = 300, boxH = 30, boxX = -5, boxY = 4, tabsGap = 10, maxLetters = 40,
+	boxW = 300, boxH = 30, boxX = -5, boxY = 4, tabsGap = 10, boxCut = 60, maxLetters = 40,
 	edgeW = 8, edgeH = 20, edgeX = -5, magnifier = 10, magnifierX = 1, magnifierY = -1, gray = 0.6,
 	clear = 17, clearX = -3, clearIcon = 10, clearIconX = 3, clearIconY = -3,
 	insetLeft = 16, insetRight = 20, instructionGray = 0.35,
@@ -702,7 +702,9 @@ S.onVisuals = function(cat)
 	end
 end
 
--- ResizeSearchBox: between the tabs' right edge (+ 10) and the settings, 300 at most.
+-- ResizeSearchBox: between the tabs' right edge (+ 10) and the settings, 300 at most; camelot
+-- 71542 then takes 60 off for mouse and keyboard (its constants are swapped: the gamepad
+-- value, GAMEPAD_SEARCH_BOX_WIDTH_OFFSET, is the one used without a gamepad).
 -- Out of combat only: a secure button is anchored to the box. reduced: book at reduced width
 S.onResize = function(reduced)
 	if InCombatLockdown() or not box then return end
@@ -714,7 +716,7 @@ S.onResize = function(reduced)
 	end
 	local tabsRight = G.tabsX + nTabs * (G.tabW + G.tabGap) - G.tabGap
 	local boxRight = pagesW + G.settingsX - G.settingsW + M.boxX
-	box:SetWidth(math.min(boxRight - tabsRight - M.tabsGap, M.boxW))
+	box:SetWidth(math.max(1, math.min(boxRight - tabsRight - M.tabsGap, M.boxW) - M.boxCut))
 end
 
 -- Combat start: the box drops focus and the preview hides. Combat end: the clear button

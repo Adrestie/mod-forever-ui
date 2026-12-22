@@ -174,7 +174,7 @@ ForeverUI.AddTexts("frFR", {
 	SPELLBOOKSEARCH_HEADER_GENERIC = "Correspondances",
 	SPELLBOOKSEARCH_HEADER_NAME = "Correspondances de nom",
 	SPELLBOOKSEARCH_HEADER_RELATED = "Correspondances associées",
-	SPELLBOOKSEARCH_INSTRUCTIONS = "Rechercher des techniques, mots-clés",
+	SPELLBOOKSEARCH_INSTRUCTIONS = "Saisir le texte à rechercher",
 	SPELLBOOKSEARCH_NOT_ON_ACTIONBAR = "Absent des barres d'action",
 	SPELLBOOKSEARCH_PREVIEW_OVERFLOW = "Et %s de plus",
 

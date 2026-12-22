@@ -29,23 +29,25 @@ ForeverUI.SpellBook = S
 
 -- Layout values from blizzard_playerspells: PlayerSpellsFrame, SpellBookFrame,
 -- CategoryTabSystem, PagedSpellsFrame (PagedCondensedVerticalGrid), PagingControls.
+-- camelot 1.60.1.71542 (mouse and keyboard values): book 1154 / 577 wide, pages 1148 / 574,
+-- views 448 x 520 in 2 columns (MKB_VIEW_WIDTH, MKB_COLUMNS_PER_ROW), settings at
+-- TOPRIGHT (-20, -27) when there is no assisted combat button (SpellBookFrameMixin:UpdateAttic).
 local G = {
-	width = 1618, compactWidth = 809, height = 720, top = -116,
+	width = 1154, compactWidth = 577, height = 720, top = -116,
 	-- margins of the fit to the screen (blizzard_playerspellsregistration: checkFitExtraWidth,
 	-- checkFitExtraHeight)
 	fitExtraW = 200, fitExtraH = 140,
-	bookW = 1612, reducedBookW = 806, bookH = 702, bookBottom = 4,
+	bookW = 1148, reducedBookW = 574, bookH = 702, bookBottom = 4,
 	tabsX = 70, tabsY = -26, tabW = 44, tabH = 32, tabGap = 1,
 	tabIconW = 34, tabIconH = 33,
-	pagesTop = -50, viewW = 680, viewH = 590, view1X = 85, viewY = -45, view2X = -50,
-	columns = 3, gapX = 15, gapY = 10, headerH = 51, spellH = 60, space = 20,
+	pagesTop = -50, viewW = 448, viewH = 520, view1X = 85, viewY = -45, view2X = -50,
+	columns = 2, gapX = 15, gapY = 10, headerH = 51, spellH = 60, space = 20,
 	pagerX = -75, pagerY = 40, pagerGap = 8, arrowSide = 32,
 	buttonSide = 40, iconSide = 36, textX = 50,
-	cellsPerView = 24,
 	closeX = -2, closeY = 1, redSide = 24,
 	portraitX = -5, portraitY = 7, portraitSide = 62,
 	titleX1 = 58, titleX2 = -24, titleY = -1, titleH = 20,
-	settingsX = -30, settingsY = -27, settingsW = 15, settingsH = 16,
+	settingsX = -20, settingsY = -27, settingsW = 15, settingsH = 16,
 	-- flyout (SpellBookItemButtonMixin, FlyoutButtonTemplate, SpellFlyout): opens to the RIGHT,
 	-- offset -4, 42 high; arrow 15 x 6, 4 from the edge closed, 2 open; small buttons of 30,
 	-- first at 9, gap 4, 9 after the last; border tinted 0.7
@@ -55,6 +57,8 @@ local G = {
 	smallFrame = 35, smallStateW = 31.6, smallStateH = 30.9,
 }
 G.cellW = (G.viewW - G.gapX * (G.columns - 1)) / G.columns
+-- most spells one view holds: full columns, no header
+G.cellsPerView = G.columns * math.floor(G.viewH / (G.spellH + G.gapY))
 
 -- metal corners: PortraitFrameTemplate as camelot adjusts it (top-right and bottom-right
 -- x - 2, bottom y = -8)
@@ -1039,7 +1043,7 @@ local function build()
 	content:EnableMouseWheel(true)
 	content:SetAttribute("_onmousewheel", [[ self:GetFrameRef("ctrl"):SetAttribute("rotate", -delta) ]])
 
-	-- settings (SpellBookSettingsDropdown): TOPRIGHT (-30, -27) of the book
+	-- settings (SpellBookSettingsDropdown): TOPRIGHT (-20, -27) of the book
 	S.createSettings(pages)
 	buildFlyout(book)
 	S.createController(book)
@@ -1384,7 +1388,7 @@ local ON_ATTRIBUTE_CHANGED = [==[
 	end
 ]==]
 
--- MaximizeMinimizeButtonFrameTemplate: 1618 / 809 wide, two pages or one (right view
+-- MaximizeMinimizeButtonFrameTemplate: 1154 / 577 wide, two pages or one (right view
 -- hidden). %d: widths from G.
 local LAYOUT = [==[
 	if MODE == 1 then

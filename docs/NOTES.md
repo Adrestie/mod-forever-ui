@@ -1396,6 +1396,7 @@ du grimoire agrandie, et le reste de la liste du 22/12.
 |---|---|---|
 | Cible de la cible | vie 70 × 10, ressource 74 × 7 à (43, −29,5) | vie **11** de haut (l'atlas de 10 étiré), ressource **78** de large à (42, −29,5) |
 | Familier (art de la cible de la cible) | vie 70 × 10, ressource à (43, −29,5) | comme la cible de la cible : vie 11, ressource 78 à (42, −29,5) ; camelot met 77, Maitre a choisi 78 |
+| Grimoire | 1 618 / 809 de large, pages 1 612 / 806, vues 680 × 590 en 3 colonnes, réglages à (−30, −27), champ 300 | 1 154 / 577, pages 1 148 / 574, vues **448 × 520 en 2 colonnes**, réglages à (−20, −27), champ 300 − 60 ; texte grisé `COOLDOWN_VIEWER_SETTINGS_SEARCH_INSTRUCTIONS` (frFR seul relu) |
 | Groupe, vie | masque `-28` | masque `-30` (fichier c60) : il cache la rangée du haut et les 2 dernières colonnes de la barre ; 3.3.5 n'a pas de masque, `SetAtlasFill` rogne ces pixels (`healthClip`) |
 
 `ForeverUI.SetAtlasFill` prend un 5ᵉ argument : `height` (barre étirée en

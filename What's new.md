@@ -98,7 +98,8 @@ client's language: English, French, German, Spanish and Russian are provided.
 
 ## Spellbook, talents and professions
 
-- **Spellbook** on one page or two: a category per tab, spells in a grid,
+- **Spellbook** on one page or two: a category per tab, spells in a grid of two
+  columns,
   passives round, similar spells grouped on flyouts, a settings menu (hide
   passives, show all ranks), and a search with its preview and the "Missing from
   action bar" filter. Everything works in combat.

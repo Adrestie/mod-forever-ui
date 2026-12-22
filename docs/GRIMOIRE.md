@@ -17,18 +17,23 @@ en plus.
   Spécialisation / Talents (`IsTabSystemAvailable` rend faux pour Camelot).
   Portrait : l'icône de la ligne « Général ». Bouton agrandir / réduire à
   gauche de la croix.
-- **Deux largeurs** : réduit 809 (une page, `spellbook-page-condensed`), agrandi
-  1 618 (deux pages, `spellbook-page-left` / `-right`) ; 720 de haut.
+- **Deux largeurs** : réduit 577 (une page, `spellbook-page-condensed`), agrandi
+  1 154 (deux pages, `spellbook-page-left` / `-right`) ; 720 de haut. Avant la
+  1.60.1.71542 : 809 et 1 618.
 - **Catégories** : une par ligne de sorts (Général, puis une par arbre), plus le
   familier, en **onglets-icônes** en haut à gauche (70, -26).
-- **Page** : grille de 3 colonnes, 680 × 590 par page ; un **en-tête** (nom de
+- **Page** : grille de 2 colonnes, 448 × 520 par page (71542 ; avant : 3
+  colonnes, 680 × 590) ; un **en-tête** (nom de
   la catégorie, séparateur) ; chaque sort : icône 40 × 40 dans un cadre
   **carré**, **rond** pour un passif, nom (SystemFont_Large), sous-titre (rang
   ou « Passive »), fond au survol.
 - **Pages** : « Page n / m » et deux flèches, en bas à droite.
-- **Recherche** : champ en haut à droite, aperçu des résultats sous le champ,
-  pages de résultats.
-- **Réglages** (flèche en haut à droite) : masquer les passifs, montrer tous
+- **Recherche** : champ en haut à droite (300 au plus, moins 60 en 71542),
+  aperçu des résultats sous le champ, pages de résultats. Texte grisé en 71542 :
+  `COOLDOWN_VIEWER_SETTINGS_SEARCH_INSTRUCTIONS` (frFR « Saisir le texte à
+  rechercher » ; les autres langues gardent l'ancien texte : seul le frFR est
+  dans le client Forever).
+- **Réglages** (flèche en haut à droite, TOPRIGHT (−20, −27) en 71542, −30 avant) : masquer les passifs, montrer tous
   les rangs (CVar `ShowAllSpellRanks`).
 
 ## Ce que fait WotLK
@@ -54,8 +59,9 @@ filtres, recherche) ne peut pas reposer sur les 12 boutons de WotLK.
 1. **Construction** : la grille de Camelot complète, sur nos propres cases
    sécurisées. En combat, l'ouverture, les pages et les catégories passent par
    des scripts sécurisés précalculés ; la recherche seule y reste inutilisable.
-2. **Largeur** : agrandi (deux pages, 1 618) par défaut ; le bouton réduit à
-   une page (809) ; l'état est retenu.
+2. **Largeur** : agrandi (deux pages, 1 154 depuis la 71542) par défaut ; le
+   bouton réduit à une page (577) ; l'état est retenu. La 71542 ouvre réduit la
+   première fois : laissé agrandi (Maitre, 22/12/2026).
 3. **Périmètre** : le grimoire seul ; les talents feront un chantier à part.
 
 Ordre : 1. le cadre, les catégories et la grille, hors combat ; 2. le combat
