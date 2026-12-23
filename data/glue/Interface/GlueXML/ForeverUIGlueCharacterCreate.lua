@@ -425,10 +425,13 @@ forwardButton:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -46, 28)
 local raceClass = CreateFrame("Frame", nil, root)
 raceClass:SetAllPoints(root)
 
--- A faction column: banner, emblem, name and a holder for the race buttons
+-- A faction column: banner, emblem, name and a holder for the race buttons. Deviation: the flag
+-- is a little wider than camelot's 168 (Maitre, 23/12/2026: « élargir très légèrement »), its
+-- atlas stretched in width only; the emblem keeps its size.
+local FLAG_W = 180
 local function column(faction)
 	local f = CreateFrame("Frame", nil, raceClass)
-	f:SetWidth(168)
+	f:SetWidth(FLAG_W)
 	f:SetHeight(794)
 	local key = string.lower(faction)
 	-- the flag's atlas is cut (top 237, bottom 440): its middle grows with the faction's races.
@@ -436,11 +439,11 @@ local function column(faction)
 	-- races, so its point and border keep their shape.
 	f.flag = CreateFrame("Frame", nil, f)
 	f.flag:SetFrameLevel(f:GetFrameLevel())
-	f.flag:SetWidth(168)
+	f.flag:SetWidth(FLAG_W)
 	f.flag:SetHeight(1)
 	f.flag:SetPoint("TOP", f, "TOP")
 	f.banner = G.StretchedAtlas(f.flag, "charactercreate-factionflag-" .. key, "BACKGROUND")
-	f.banner.rect:SetWidth(168)
+	f.banner.rect:SetWidth(FLAG_W)
 	f.banner.rect:SetHeight(794)
 	f.banner.rect:SetPoint("TOP", f.flag, "TOP")
 	local over = CreateFrame("Frame", nil, f)
@@ -516,7 +519,7 @@ end
 -- both factions take two columns (Maitre, 23/12/2026): each sub-race faces its people of
 -- origin, on its right, when both are there and of the same faction (the faction always comes
 -- from GetFactionForRace); the other races follow two by two in the game's order, the last one
--- centered. Both columns fit within the flag's border (168: two buttons of 64, 8 apart); a
+-- centered. Both columns fit within the flag's border (FLAG_W: two buttons of 64, 8 apart); a
 -- wider flag would reach the class frame at 1366x768. FLAG_SCALE would scale it as a whole.
 local RACE_SIZE, RACE_MIN_GAP = 79, 4
 local PAIR_SIZE, PAIR_GAP, FLAG_SCALE = 64, 8, 1
@@ -578,7 +581,7 @@ local function arrangeRaces(col, n, two)
 		end
 		size = math.min(size, (room - (count - 1) * gap) / count)
 	end
-	col:SetWidth(168 * scale)
+	col:SetWidth(FLAG_W * scale)
 	col.flag:SetScale(scale)
 	-- camelot's flag (794) holds 6 races 18 apart with its point below them: the same point
 	-- under the last row when there are more
@@ -747,9 +750,9 @@ local function classLayout(n, room)
 end
 
 local function arrangeClasses(n)
-	-- AvailableSpace: from 10 right of the Horde column (3 + 168 + 20 + 168 from the left edge)
-	-- to 10 left of Customize
-	local left = 3 + 168 + 20 + 168 + 10
+	-- AvailableSpace: from 10 right of the Horde column (3 + FLAG_W + 20 + FLAG_W from the left
+	-- edge) to 10 left of Customize
+	local left = 3 + FLAG_W + 20 + FLAG_W + 10
 	local room = 900
 	local edge, right = root:GetLeft(), forwardButton:GetLeft()
 	if edge and right then
