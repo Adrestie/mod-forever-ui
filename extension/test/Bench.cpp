@@ -538,7 +538,27 @@ namespace
                 g_cameraProperty = keep;
                 *reinterpret_cast<uint8_t**>(0x00B6B1FC) = keepFrame;
             };
-            if (const Scene* kul = sceneOf("Select_ui_kultiran"))
+            // Midnight's figure: no turn in any list decor, a size only where the head would leave the image;
+            // naming and drawing touch the model of the resized decors only, once, at their size
+            const Scene* kulS = sceneOf("Select_ui_kultiran"); const Scene* worS = sceneOf("Select_ui_worgen");
+            const bool anyPlaced = kulS && worS && kulS->size != 1.0f && worS->turn != 0;
+            if (!anyPlaced)
+            {
+                *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
+                SetDecor(nullptr);
+                for (const Scene& sc : kScenes)
+                {
+                    if (!sc.select) continue;
+                    const bool plain = sc.size == 1.0f && sc.turn == 0;
+                    g_transforms.clear(); SelectFacing(0.3f); SetDecor(sc.name + 7); draw(); draw();
+                    const bool ok = plain ? (g_transforms.empty() || g_transforms.back().scale == 1.0f)
+                                          : !g_transforms.empty() && std::fabs(g_transforms.back().scale - sc.size) < 1e-6f && std::fabs(g_transforms.back().facing - 0.3f - sc.turn) < 1e-5f;
+                    snprintf(what, sizeof what, "list, Midnight's figure: %s chosen and drawn at size %.3f", sc.name, sc.size);
+                    Check(ok, what);
+                }
+                SetDecor(nullptr);
+            }
+            if (const Scene* kul = anyPlaced ? sceneOf("Select_ui_kultiran") : nullptr)
             {
                 *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
                 const Scene* wor = sceneOf("Select_ui_worgen");
@@ -618,7 +638,7 @@ namespace
                       "list order: the mouse's turn keeps the worgen's turn and size");
                 *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
             }
-            else Check(false, "list decors in the table");
+            else Check(!anyPlaced && kulS && sceneOf("Select_ui_vulpera"), "list decors in the table");
             SetDecor(nullptr);
             *reinterpret_cast<uint32_t*>(0x00B6B200) = 0;
         }

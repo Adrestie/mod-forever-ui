@@ -362,6 +362,62 @@ def select_decors(c, scenes, rows):
     return out
 
 
+# The list decors as Midnight shows them (coordinator, 23/12/2026 11:00, after Maitre's captures of 10:44-10:55):
+# Midnight's own camera, the character at size 1 on attachment 0 (whose bone scale the game applies, 0.46 to
+# 2.1), no advance, no turn. Only where the 16:9 view would put the lowest feet under SELECT_FEET_LOW (from the
+# top) the view tilts down, and where the tallest head would leave the image the eye moves back along its line.
+# The view's height: the game splits the M2's diagonal angle by the screen's diagonal (0x47BF90: 1/sqrt(1+a^2));
+# the scene is drawn in a 16:9 zone at most, so 16:9 is the widest case.
+SELECT_MIDNIGHT = True
+SELECT_FEET_LOW = 0.80
+SELECT_HEAD_HIGH = 0.03
+SELECT_ASPECT = 16 / 9
+
+
+def select_midnight(c, rows):
+    out = {}
+    for stem, (nom, old) in sorted(SELECT.items()):
+        fov, P, T, A, m = decor_scene(c, stem)
+        bone = attach_scale(m)
+        tan_v = math.tan(fov / 2) / math.sqrt(1 + SELECT_ASPECT ** 2)
+        tops = [next(x for x in rows if x['nom'] == nom and x['sexe'] == sx)['sommet'] * bone for sx in (0, 1)]
+        line = [P[0] - T[0], P[1] - T[1], 0.0]; n = math.hypot(line[0], line[1]); w = [x / n for x in line]
+
+        def up(E, V, h):   # height on screen from the bottom of a point h above the feet
+            f, u = basis(E, V); v = [A[0] - E[0], A[1] - E[1], A[2] + h - E[2]]
+            return (sum(v[i] * u[i] for i in range(3)) / (sum(v[i] * f[i] for i in range(3)) * tan_v) + 1) / 2
+
+        def frame(back):
+            E = tuple(P[i] + back * w[i] for i in range(3))
+            t = 0.0
+            if up(E, T, 0.0) < 1 - SELECT_FEET_LOW:
+                lo, hi = 0.0, 5.0 * max(1.0, n)
+                for _ in range(60):
+                    mid = (lo + hi) / 2
+                    if up(E, (T[0], T[1], T[2] - mid), 0.0) < 1 - SELECT_FEET_LOW: lo = mid
+                    else: hi = mid
+                t = hi
+            V = (T[0], T[1], T[2] - t)
+            return E, V, t, up(E, V, 0.0), max(up(E, V, h) for h in tops)
+
+        # where the tallest head leaves the image, the character is made smaller (around its feet) rather than
+        # the eye moved back: moving the eye showed the decor's edges (Highmountain: 12 % of the image)
+        back, size = 0.0, 1.0
+        E, V, t, feet, top = frame(back)
+        if top > 1 - SELECT_HEAD_HIGH:
+            size = (1 - SELECT_HEAD_HIGH - feet) / (top - feet)
+            tops = [h * size for h in tops]
+            E, V, t, feet, top = frame(back)
+        mv = tuple(back * w[i] for i in range(3))
+        out['Select_' + stem] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t, per=2 * math.dist(E, V) * tan_v, feet=feet,
+                                     tilt=pitch(P, T) - pitch(E, V), frozen=False, move=mv, decor=False, select=True,
+                                     turn=0.0, size=size, bone=bone, distance=(math.dist(P, A), math.dist(E, A)),
+                                     m2=m, race=nom, old=old, top=top, lowered=True, capped=True, got=(feet, top), want=(feet, top))
+        print('%-30s os %.2f  taille %.3f  recul %.2f  inclinaison %.3f  pieds %.3f  sommet %.3f (depuis le bas, 16:9)' % (
+            'Select_' + stem, bone, size, back, t, feet, top))
+    return out
+
+
 def lower_for_feet_at(fov, P, T, A, feet):
     lo, hi = -30.0, 30.0
     for _ in range(60):
@@ -381,7 +437,8 @@ def main():
     c = mpq.open_client(data, 'frFR')
     extra, by_race = decors(c, json.load(open(os.path.join(HERE, 'calage.json'), encoding='utf-8')), scenes, races)
     scenes.update(extra)
-    selects = select_decors(c, scenes, json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8'))) if SELECT_ON else {}
+    hrows = json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8'))
+    selects = (select_midnight(c, hrows) if SELECT_MIDNIGHT else select_decors(c, scenes, hrows)) if SELECT_ON else {}
     scenes.update(selects)
     bad = [r for r in races if not r['fixed'] and (r['top'] > 0.98 + 1e-3 or r['feet'] < 0.22)]
     if bad: sys.exit('hors cadre : %s' % [(r['nom'], r['sexe']) for r in bad])
