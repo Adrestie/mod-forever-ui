@@ -120,10 +120,10 @@ end
 -- race's real one (read in the game) gives way to the faction's scene: Alliance Human, Horde
 -- Orc. The tables only answer for names they lack: their own entries win
 -- (CharModelGlowInfo.GOBLIN, set by another archive, stays).
--- Vulpera: Alliance on this server, at the night elves (Maitre, 22/12/2026), Horde in the data until the Midnight
--- thread changes them; at creation and once creation was seen the real faction decides.
+-- Vulpera: Horde in the data since 23/12/2026 00:00; if a server puts it in the Alliance, the
+-- faction rule gives it the Human scene at creation and once creation was seen.
 local SCENE_OF = {
-	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "NightElf",
+	GOBLIN = "Orc", MAGHARORC = "Orc", TROLL = "Orc", ZANDALARITROLL = "Orc", VULPERA = "Orc",
 	WORGEN = "Human", KULTIRAN = "Human",
 	VOIDELF = "BloodElf", NIGHTBORNE = "BloodElf",
 	LIGHTFORGEDDRAENEI = "Draenei",
@@ -431,19 +431,30 @@ local function column(faction)
 	f:SetWidth(168)
 	f:SetHeight(794)
 	local key = string.lower(faction)
-	-- the flag's atlas is cut (top 237, bottom 440): its middle grows with the faction's races
-	f.banner = G.StretchedAtlas(f, "charactercreate-factionflag-" .. key, "BACKGROUND")
+	-- the flag's atlas is cut (top 237, bottom 440): its middle grows with the faction's races.
+	-- It lies on a frame of its own, under the emblem: scaled as a whole for two columns of
+	-- races, so its point and border keep their shape.
+	f.flag = CreateFrame("Frame", nil, f)
+	f.flag:SetFrameLevel(f:GetFrameLevel())
+	f.flag:SetWidth(168)
+	f.flag:SetHeight(1)
+	f.flag:SetPoint("TOP", f, "TOP")
+	f.banner = G.StretchedAtlas(f.flag, "charactercreate-factionflag-" .. key, "BACKGROUND")
 	f.banner.rect:SetWidth(168)
 	f.banner.rect:SetHeight(794)
-	f.banner.rect:SetPoint("TOP", f, "TOP")
-	local logo = f:CreateTexture(nil, "ARTWORK")
+	f.banner.rect:SetPoint("TOP", f.flag, "TOP")
+	local over = CreateFrame("Frame", nil, f)
+	over:SetFrameLevel(f:GetFrameLevel() + 1)
+	over:SetAllPoints(f)
+	local logo = over:CreateTexture(nil, "ARTWORK")
 	G.PlaceAtlas(logo, "charactercreate-icon-" .. key, true)
 	logo:SetPoint("TOP", f, "TOP")
-	local name = f:CreateFontString(nil, "ARTWORK")
+	local name = over:CreateFontString(nil, "ARTWORK")
 	name:SetFontObject(G.Font("GameFontNormalLarge2"))
 	name:SetPoint("TOP", logo, "BOTTOM", 0, 10)
 	name:SetText(string.upper(TEXT.FACTION[faction]))
 	f.races = CreateFrame("Frame", nil, f)
+	f.races:SetFrameLevel(f:GetFrameLevel() + 2)
 	f.races:SetWidth(79)
 	f.races:SetHeight(1)
 	f.races:SetPoint("TOP", name, "BOTTOM", 0, -10)
@@ -501,43 +512,91 @@ local function raceButton(col, i)
 end
 
 -- SpaceToFitVerticalLayoutFrame: gap of 18, or less if the column does not fit 20 above
--- Back. Deviation for servers with more races (no fixed count): when a gap of RACE_MIN_GAP no
--- longer fits, the faction's races go on two columns side by side, buttons shrunk if needed.
-local RACE_SIZE, RACE_MIN_GAP, RACE_COLUMN_GAP = 79, 4, 6
-local function arrangeRaces(col, n)
-	local gap, size, columns = 18, RACE_SIZE, 1
-	local top, backButtonTop = col.races:GetTop(), backButton:GetTop()
-	local room = (top and backButtonTop) and (top - backButtonTop - 20) or nil
-	if room and n > 0 then
-		local rest = room - n * RACE_SIZE
-		if rest < gap * n then
-			gap = math.floor(rest / n)
+-- Back. Deviation for servers with more races (no fixed count): beyond 6 races in a faction,
+-- both factions take two columns (Maitre, 23/12/2026): each sub-race faces its people of
+-- origin, on its right, when both are there and of the same faction (the faction always comes
+-- from GetFactionForRace); the other races follow two by two in the game's order, the last one
+-- centered. Both columns fit within the flag's border (168: two buttons of 64, 8 apart); a
+-- wider flag would reach the class frame at 1366x768. FLAG_SCALE would scale it as a whole.
+local RACE_SIZE, RACE_MIN_GAP = 79, 4
+local PAIR_SIZE, PAIR_GAP, FLAG_SCALE = 64, 8, 1
+-- sub-race (ClientFileString, upper case) -> its people of origin
+local ORIGIN_OF = {
+	KULTIRAN = "HUMAN", DARKIRONDWARF = "DWARF", VOIDELF = "NIGHTELF", MECHAGNOME = "GNOME",
+	LIGHTFORGEDDRAENEI = "DRAENEI", MAGHARORC = "ORC", HIGHMOUNTAINTAUREN = "TAUREN",
+	ZANDALARITROLL = "TROLL", NIGHTBORNE = "BLOODELF", VULPERA = "GOBLIN",
+}
+-- rows of a faction's buttons: { left, right } or { center }, button numbers in game order
+local function raceRows(files, n, two)
+	local rows = {}
+	if not two then
+		for i = 1, n do
+			rows[i] = { i }
 		end
-		if gap < RACE_MIN_GAP then
-			columns = 2
-			local perColumn = math.ceil(n / 2)
-			-- two buttons and their gap within the column's 168
-			size = math.min(RACE_SIZE, (168 - RACE_COLUMN_GAP) / 2, (room - (perColumn - 1) * RACE_MIN_GAP) / perColumn)
-			gap = math.min(18, math.floor((room - perColumn * size) / math.max(perColumn, 1)))
+		return rows
+	end
+	local at, used, alone = {}, {}, {}
+	for i = 1, n do
+		at[files[i]] = at[files[i]] or i
+	end
+	for i = 1, n do
+		local origin = ORIGIN_OF[files[i]]
+		if not (origin and at[origin]) then
+			local sub
+			for s, o in pairs(ORIGIN_OF) do
+				if o == files[i] and at[s] and not used[at[s]] and (not sub or at[s] < sub) then
+					sub = at[s]
+				end
+			end
+			if sub then
+				rows[#rows + 1] = { i, sub }
+				used[i], used[sub] = true, true
+			end
 		end
 	end
-	local perColumn = math.ceil(n / columns)
+	for i = 1, n do
+		if not used[i] then
+			alone[#alone + 1] = i
+		end
+	end
+	for k = 1, #alone, 2 do
+		rows[#rows + 1] = alone[k + 1] and { alone[k], alone[k + 1] } or { alone[k] }
+	end
+	return rows
+end
+local function arrangeRaces(col, n, two)
+	local rows = raceRows(col.files or {}, n, two)
+	local count = #rows
+	local scale = two and FLAG_SCALE or 1
+	local gap, size = 18, two and PAIR_SIZE or RACE_SIZE
+	local top, backButtonTop = col.races:GetTop(), backButton:GetTop()
+	local room = (top and backButtonTop) and (top - backButtonTop - 20) or nil
+	if room and count > 0 then
+		local rest = room - count * size
+		if rest < gap * count then
+			gap = math.max(RACE_MIN_GAP, math.floor(rest / count))
+		end
+		size = math.min(size, (room - (count - 1) * gap) / count)
+	end
+	col:SetWidth(168 * scale)
+	col.flag:SetScale(scale)
 	-- camelot's flag (794) holds 6 races 18 apart with its point below them: the same point
 	-- under the last row when there are more
 	local colTop, racesTop = col:GetTop(), col.races:GetTop()
 	if colTop and racesTop then
 		local below = colTop - racesTop
 		local tail = 794 - (below + 6 * RACE_SIZE + 5 * 18)
-		local rows = (perColumn > 0) and (perColumn * size + (perColumn - 1) * gap) or 0
-		col.banner.rect:SetHeight(math.max(794, below + rows + tail))
+		local height = (count > 0) and (count * size + (count - 1) * gap) or 0
+		col.banner.rect:SetHeight(math.max(794, (below + height + tail * scale) / scale))
 	end
-	for i = 1, n do
-		local b = col.buttons[i]
-		b:Resize(size)
-		local c, r = math.floor((i - 1) / perColumn), (i - 1) % perColumn
-		local x = (columns == 1) and 0 or ((c == 0) and -1 or 1) * (size + RACE_COLUMN_GAP) / 2
-		b:ClearAllPoints()
-		b:SetPoint("TOP", col.races, "TOP", x, -r * (size + gap))
+	for r, row in ipairs(rows) do
+		for k, i in ipairs(row) do
+			local b = col.buttons[i]
+			b:Resize(size)
+			local x = (#row == 1) and 0 or ((k == 1) and -1 or 1) * (size + PAIR_GAP) / 2
+			b:ClearAllPoints()
+			b:SetPoint("TOP", col.races, "TOP", x, -(r - 1) * (size + gap))
+		end
 	end
 end
 
@@ -1004,6 +1063,8 @@ refresh = function()
 		if col then
 			count[r.faction] = count[r.faction] + 1
 			local b = raceButton(col, count[r.faction])
+			col.files = col.files or {}
+			col.files[count[r.faction]] = r.file
 			b.index = r.index
 			applyFileIcon(b, raceIcon("bouton", r.file), r.faction == "Horde" and RACE_FILE[r.file] ~= nil)
 			b.allowed = r.allowed
@@ -1014,11 +1075,12 @@ refresh = function()
 			selectedRace = r
 		end
 	end
+	local two = math.max(count.Alliance, count.Horde) > 6
 	for faction, col in pairs(COLUMNS) do
 		for i = count[faction] + 1, #col.buttons do
 			col.buttons[i]:Hide()
 		end
-		arrangeRaces(col, count[faction])
+		arrangeRaces(col, count[faction], two)
 	end
 
 	-- Body types
