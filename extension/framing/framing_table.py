@@ -17,8 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'tools'))
 from foreverui import mpq  # noqa: E402
 
-FEET, VF, HAIR, TOP_MAX = 0.33, 0.6, 1.0, 0.98
-BAR = FEET - 0.005
+# top of the class bar, measured in the bench's renders (23/12/2026): 0.208 of the height at 3840x1600,
+# 0.227 at 1920x1080, 0.228 at 1366x768 (the old 0.339 was a misreading); v3 reads its values from calage.json
+FEET, VF, HAIR, TOP_MAX = 0.23, 0.5, 1.0, 0.98
+BAR = 0.228
 SCENE = dict(Human='Human', Orc='Orc', Dwarf='Dwarf', NightElf='NightElf', Scourge='Scourge', Tauren='Tauren',
              BloodElf='BloodElf', Draenei='Draenei', Gnome='Dwarf', Troll='Orc', Goblin='Orc', Worgen='Human',
              Vulpera='Orc', MagharOrc='Orc', DarkIronDwarf='Dwarf', Mechagnome='Dwarf', Nightborne='BloodElf',

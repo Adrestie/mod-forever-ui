@@ -82,12 +82,27 @@ local TEXT = {
 		Alliance = L.GLUECHARACTERCREATE_LORE_ALLIANCE,
 		Horde = L.GLUECHARACTERCREATE_LORE_HORDE,
 	},
-	BODY = { [SEX_MALE] = L.GLUECHARACTERCREATE_BODY_1, [SEX_FEMALE] = L.GLUECHARACTERCREATE_BODY_2 },
+	-- the client's « Homme » / « Femme » (GlueStrings MALE, FEMALE) rather than « Corps 1 / 2 »
+	BODY = { [SEX_MALE] = MALE or L.GLUECHARACTERCREATE_BODY_1, [SEX_FEMALE] = FEMALE or L.GLUECHARACTERCREATE_BODY_2 },
 	RANDOMIZE_APPEARANCE = L.GLUECHARACTERCREATE_RANDOMIZE_APPEARANCE,
 	RESET_CAMERA = L.GLUECHARACTERCREATE_RESET_CAMERA,
 	ROTATE_LEFT = L.GLUECHARACTERCREATE_ROTATE_LEFT,
 	ROTATE_RIGHT = L.GLUECHARACTERCREATE_ROTATE_RIGHT,
 }
+
+-- Opens GlueTooltip on owner with one anchor only. GlueTooltip_SetOwner adds its point to the ones
+-- the tooltip already has (the XML's BOTTOMLEFT, earlier owners'), which stretched it to the screen's
+-- edge (Maitre, 23/12/2026 03:16); the client's function stays as it is.
+local function showTip(owner, text, myPoint, ownerPoint, x, y)
+	GlueTooltip:ClearAllPoints()
+	GlueTooltip:SetPoint(myPoint, owner, ownerPoint, x, y)
+	for _, part in ipairs({ "TextRight1", "TextLeft2", "TextRight2" }) do
+		local line = _G["GlueTooltip" .. part]
+		if line then line:Hide() end
+	end
+	GlueTooltip_SetText(text, nil, 1.0, 1.0, 1.0)
+	GlueTooltip:Show()
+end
 
 local ART = "Interface\\ForeverUI\\charactercreate\\"
 -- Race icon file names, keyed by the ChrRaces fileString in upper case: the 10 races of 3.3.5
@@ -632,8 +647,7 @@ for i, sexId in ipairs({ SEX_MALE, SEX_FEMALE }) do
 	end)
 	-- ANCHOR_BOTTOMRIGHT (10, 0) from RingedFrameWithTooltipTemplate
 	b:SetScript("OnEnter", function(self)
-		GlueTooltip_SetOwner(self, nil, 10, 0, "TOPLEFT", "BOTTOMRIGHT")
-		GlueTooltip_SetText(TEXT.BODY[self.sex], nil, 1.0, 1.0, 1.0)
+		showTip(self, TEXT.BODY[self.sex], "TOPLEFT", "BOTTOMRIGHT", 10, 0)
 	end)
 	b:SetScript("OnLeave", function() GlueTooltip:Hide() end)
 	bodyButtons[i] = b
@@ -842,11 +856,14 @@ local function frameBox(name, index)
 	p:SetWidth(1)
 	p:SetHeight(1)
 	p:SetPoint("TOPLEFT", f, "TOPLEFT", -25, 5)
-	f.portrait = p:CreateTexture(nil, "OVERLAY")
+	-- portrait under its ring: both in OVERLAY left their order to chance, and the gold ring of the
+	-- class box went missing (Maitre, 23/12/2026 03:16)
+	f.portrait = p:CreateTexture(nil, "ARTWORK")
 	f.portrait:SetWidth(62)
 	f.portrait:SetHeight(62)
 	f.portrait:SetPoint("TOPLEFT", p, "TOPLEFT", -5, 7)
 	local ring = p:CreateTexture(nil, "OVERLAY")
+	f.ring = ring
 	G.PlaceAtlas(ring, "character-create-icon-circle-frame")
 	ring:SetWidth(64)
 	ring:SetHeight(64)
@@ -1178,8 +1195,7 @@ local sizeContainer = bronzeFrame(container, { { "heavybronze-vert-cornerbracket
 -- ANCHOR_LEFT (9, -9) tooltip, as on the small buttons
 local function leftTooltip(b, text)
 	b:SetScript("OnEnter", function(self)
-		GlueTooltip_SetOwner(self, nil, 9, -9, "BOTTOMRIGHT", "TOPLEFT")
-		GlueTooltip_SetText(text, nil, 1.0, 1.0, 1.0)
+		showTip(self, text, "BOTTOMRIGHT", "TOPLEFT", 9, -9)
 	end)
 	b:SetScript("OnLeave", function() GlueTooltip:Hide() end)
 end
@@ -1312,6 +1328,7 @@ end
 
 -- One row: [<] [box] [>] (DropdownWithSteppersLargeTemplate)
 local rows = {}
+local wireRow   -- the box's scripts (list, hover, wheel), given to every row, the late ones too
 
 -- One step on row i: the extension's option, or the 3.3.5 setting
 local function stepSetting(i, backward)
@@ -1394,6 +1411,9 @@ local function makeRow(i)
 	row.button:EnableMouseWheel(true)
 	row.button:Hide()
 	rows[i] = row
+	if wireRow then
+		wireRow(row)
+	end
 	return row
 end
 for i = 1, 5 do
@@ -1713,8 +1733,8 @@ local isOpen        -- { row, selected } while a list is open
 local entries = {}
 local paintDropdown
 
--- Deliberate deviation: camelot previews on hover; here only after resting PREVIEW_DELAY on
--- a row. Each preview makes the engine rebuild the character textures, which stalls at high
+-- Deliberate deviation: camelot previews on hover; here, for the 3.3.5 settings, only after
+-- resting PREVIEW_DELAY on a row (modern options are shown at once, see entry()). Each preview makes the engine rebuild the character textures, which stalls at high
 -- resolution, so sweeping the list triggers only one. The frame after a stall gets the whole
 -- stall as elapsed time and would empty the next row's delay at once, so the hover frame
 -- does not count and a frame never counts more than PREVIEW_MAX_STEP.
@@ -1804,7 +1824,13 @@ local function entry(k)
 	e.selected:SetPoint("LEFT", e.swatch, "LEFT", -4, 0)
 	e:SetScript("OnEnter", function(self)
 		self.hover:SetShown(true)
-		if isOpen then
+		if isOpen and modern then
+			-- modern options: shown at once. wxl-modern-char composes on its own thread, one job per
+			-- character at a time, and takes the last look wanted when it is free: a sweep piles
+			-- nothing up (Maitre, 23/12/2026 03:16, « rebond » au survol)
+			preview = nil
+			goTo(isOpen.row.i, lists[isOpen.row.i][self.k])
+		elseif isOpen then
 			preview = { k = self.k, pending = PREVIEW_DELAY, fresh = true }
 		end
 	end)
@@ -1835,10 +1861,17 @@ local function openMenu(row)
 	local selected = rank(list, index(row.i)) or 1
 	local columns = (n > 36 and 4) or (n > 24 and 3) or (n > 10 and 2) or 1
 	local rowLines = math.ceil(n / columns)
-	-- compactionMargin: the list's top is the box's bottom
-	local top = row.cell:GetBottom()
+	-- compactionMargin: the list's top is the box's bottom; a box low on the screen opens its
+	-- list upward when there is more room above, so the list stays on the screen
+	local up = false
+	local top, high = row.cell:GetBottom(), row.cell:GetTop()
 	if top then
 		local maxValue = math.max(1, math.floor((top - 100) / 20))
+		local screen = GlueParent:GetHeight() * GlueParent:GetEffectiveScale() / row.cell:GetEffectiveScale()
+		local above = high and math.floor((screen - high - 20) / 20) or 0
+		if rowLines > maxValue and above > maxValue then
+			up, maxValue = true, above
+		end
 		if rowLines > maxValue then
 			columns = math.ceil(n / maxValue)
 			rowLines = math.ceil(n / columns)
@@ -1861,7 +1894,11 @@ local function openMenu(row)
 	end
 	local width = 14 + details + 14
 	menu:ClearAllPoints()
-	menu:SetPoint("TOPRIGHT", row.cell, "BOTTOMRIGHT")
+	if up then
+		menu:SetPoint("BOTTOMRIGHT", row.cell, "TOPRIGHT")
+	else
+		menu:SetPoint("TOPRIGHT", row.cell, "BOTTOMRIGHT")
+	end
 	menu:SetWidth(3 + columns * width + 3)
 	menu:SetHeight(6 + rowLines * 20 + 7)
 	for k = 1, n do
@@ -1937,7 +1974,9 @@ paintDropdown = function(row)
 	row.text:SetPoint("RIGHT", row.cell, "RIGHT", -13 + dx, dy)
 end
 
-for _, row in ipairs(rows) do
+-- Rows made after the first five (refreshSettings, races with more settings) had no script:
+-- their list never opened (Maitre, 23/12/2026 03:16); every row is wired here, whenever made
+wireRow = function(row)
 	local b, i = row.button, row.i
 	b:SetScript("OnEnter", function(self) self.hovered = true; paintDropdown(row) end)
 	b:SetScript("OnLeave", function(self) self.hovered = nil; paintDropdown(row) end)
@@ -1958,6 +1997,9 @@ for _, row in ipairs(rows) do
 		stepSetting(i, direction >= 0)
 		refreshSettings(i)
 	end)
+end
+for _, row in ipairs(rows) do
+	wireRow(row)
 end
 
 -- Setting names are the client's (CharacterCreate_OnLoad and
@@ -2174,8 +2216,7 @@ local function smallButton(icon, x, text)
 	G.SquareIconButton(b, icon, 24, "OVERLAY")
 	b:SetPoint("TOPLEFT", smallButtons, "TOPLEFT", x, -10)
 	b:SetScript("OnEnter", function(self)
-		GlueTooltip_SetOwner(self, nil, -5, -5, "TOPLEFT", "BOTTOMRIGHT")
-		GlueTooltip_SetText(text, nil, 1.0, 1.0, 1.0)
+		showTip(self, text, "TOPLEFT", "BOTTOMRIGHT", -5, -5)
 	end)
 	b:SetScript("OnLeave", function() GlueTooltip:Hide() end)
 	return b
