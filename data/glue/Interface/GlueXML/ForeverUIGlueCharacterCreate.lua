@@ -194,7 +194,9 @@ end
 -- (SelectScreenFileDataID). The tables keep the race's sound, fog and lights.
 local DECORS = "Interface\\Glues\\Models\\ForeverUI\\"
 local CREATE_DECOR = { Alliance = "ui_alliance", Horde = "ui_horde", PANDAREN = "ui_pandarencharacterselect" }
-local SELECT_DECOR = {
+-- the list's decors are off until their placement is checked (23/12/2026): the list keeps its scenes
+local SELECT_DECOR_ON = false
+local SELECT_DECOR = SELECT_DECOR_ON and {
 	HUMAN = "ui_human", ORC = "ui_orc", DWARF = "ui_dwarf", NIGHTELF = "ui_nightelf", SCOURGE = "ui_scourge",
 	TAUREN = "ui_tauren", GNOME = "ui_gnome", TROLL = "ui_troll", GOBLIN = "ui_goblin", BLOODELF = "ui_bloodelf",
 	DRAENEI = "ui_draenei", WORGEN = "ui_worgen", PANDAREN = "ui_pandaren", NIGHTBORNE = "ui_nightborneelf",
@@ -202,7 +204,7 @@ local SELECT_DECOR = {
 	ZANDALARITROLL = "ui_zandalari", KULTIRAN = "ui_kultiran", DARKIRONDWARF = "ui_darkirondwarf",
 	VULPERA = "ui_vulpera", MAGHARORC = "ui_orcclan", MECHAGNOME = "ui_mechagnome", DRACTHYR = "ui_dracthyr",
 	EARTHEN = "ui_earthen", EARTHENDWARF = "ui_earthen", HARANIR = "ui_haranir", HARRONIR = "ui_haranir",
-}
+} or {}
 local function decorPath(stem)
 	return DECORS .. "ForeverUI_" .. stem .. "\\ForeverUI_" .. stem .. ".m2"
 end

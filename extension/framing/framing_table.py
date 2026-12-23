@@ -290,6 +290,12 @@ SELECT = dict(ui_human=('Human', 'Human'), ui_orc=('Orc', 'Orc'), ui_dwarf=('Dwa
               ui_mechagnome=('Mechagnome', 'Dwarf'))
 
 
+# the list decors are off until their placement is checked (coordinator, 23/12/2026 04:27): the list
+# keeps its scenes; old scenes share cameras with list decors (BloodElf, Scourge, Tauren), so none is in
+# the table while this is False
+SELECT_ON = False
+
+
 def select_decors(c, scenes, rows):
     """The character list: in each race's decor the eye moves forward, level, and the view tilts so the
     race's man stands where and as tall as in the scene shown today (no scale at that screen)."""
@@ -342,7 +348,7 @@ def main():
     c = mpq.open_client(data, 'frFR')
     extra, by_race = decors(c, json.load(open(os.path.join(HERE, 'calage.json'), encoding='utf-8')), scenes, races)
     scenes.update(extra)
-    selects = select_decors(c, scenes, json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8')))
+    selects = select_decors(c, scenes, json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8'))) if SELECT_ON else {}
     scenes.update(selects)
     bad = [r for r in races if not r['fixed'] and (r['top'] > 0.98 + 1e-3 or r['feet'] < 0.22)]
     if bad: sys.exit('hors cadre : %s' % [(r['nom'], r['sexe']) for r in bad])
