@@ -516,27 +516,50 @@ namespace
             auto sceneOf = [](const char* name) -> const Scene* { for (const Scene& s : kScenes) if (!strcmp(s.name, name)) return &s; return nullptr; };
             auto placed = [&](const char* label, float facing, float scale, size_t calls)
             {
-
-                const bool ok = g_transforms.size() == calls && g_transforms.back().model == listModel
-                    && std::fabs(g_transforms.back().facing - facing) < 1e-5f && std::fabs(g_transforms.back().scale - scale) < 1e-5f
-                    && g_transforms[0].scale == 1.0f && *reinterpret_cast<float*>(0x00B6B204) == 0.3f;
+                const bool ok = g_transforms.size() == calls && (calls == 0 || (g_transforms.back().model == listModel
+                    && std::fabs(g_transforms.back().facing - facing) < 1e-5f && std::fabs(g_transforms.back().scale - scale) < 1e-5f))
+                    && *reinterpret_cast<float*>(0x00B6B204) == 0.3f;
                 snprintf(what, sizeof what, "list %s: %zu calls, facing %g scale %g", label, g_transforms.size(),
                          g_transforms.empty() ? -1.0f : g_transforms.back().facing, g_transforms.empty() ? -1.0f : g_transforms.back().scale);
                 Check(ok, what);
             };
+            // a drawing of the list's camera (CameraProperty, frame 2)
+            alignas(16) static uint8_t listCamera[0x200], listFrame[0x400];
+            *reinterpret_cast<uint8_t**>(listFrame + 0x2A4) = listCamera;
+            auto draw = [&]()
+            {
+                uint8_t* keepFrame = *reinterpret_cast<uint8_t**>(0x00B6B1FC);
+                *reinterpret_cast<uint8_t**>(0x00B6B1FC) = listFrame;
+                float out[3] = {};
+                const CameraPropertyFn keep = g_cameraProperty;   // the game's getter: not on this bare camera
+                g_cameraProperty = [](void*, uint32_t, float*) -> uintptr_t { return 1; };
+                CameraProperty(listCamera, 7, out);
+                g_cameraProperty = keep;
+                *reinterpret_cast<uint8_t**>(0x00B6B1FC) = keepFrame;
+            };
             if (const Scene* kul = sceneOf("Select_ui_kultiran"))
             {
                 *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
-                g_transforms.clear(); SetDecor("ui_kultiran"); placed("named decor, larger", 0.3f, kul->size, 2);
-                g_transforms.clear(); SelectFacing(0.3f); placed("facing, larger", 0.3f, kul->size, 2);
                 const Scene* wor = sceneOf("Select_ui_worgen");
-                g_transforms.clear(); SetDecor("ui_worgen"); placed("turned decor", 0.3f + wor->turn, 1.0f, 2);
-                g_transforms.clear(); SetDecor("ui_human"); placed("plain decor: the original's only", 0.3f, 1.0f, 1);
-                g_transforms.clear(); SelectFacing(0.3f); placed("plain decor facing", 0.3f, 1.0f, 1);
+                g_transforms.clear(); SetDecor("ui_kultiran"); placed("named decor: no model touched", 0, 0, 0);
+                g_transforms.clear(); draw(); placed("first drawing, larger", 0.3f, kul->size, 1);
+                g_transforms.clear(); draw(); placed("next drawing: once only", 0, 0, 0);
+                g_transforms.clear(); SelectFacing(0.3f); placed("game's facing, larger", 0.3f, kul->size, 2);
+                Check(g_transforms.size() == 2 && g_transforms[0].scale == 1.0f, "list: the game's own placing first");
+                g_transforms.clear(); SetDecor("ui_kultiran"); draw(); placed("same decor named again", 0, 0, 0);
+                g_transforms.clear(); SetDecor("ui_worgen"); placed("turned decor named", 0, 0, 0);
+                g_transforms.clear(); draw(); placed("turned decor drawn", 0.3f + wor->turn, 1.0f, 1);
+                g_transforms.clear(); SetDecor("ui_human"); draw(); placed("plain decor after ours: the game's size again", 0.3f, 1.0f, 1);
+                g_transforms.clear(); SetDecor("ui_dwarf"); draw(); placed("plain after plain: nothing", 0, 0, 0);
+                g_transforms.clear(); SelectFacing(0.3f); placed("plain decor facing: the game's only", 0.3f, 1.0f, 1);
                 *reinterpret_cast<uint8_t**>(object + 0x38) = nullptr;   // the character has no model yet
-                g_transforms.clear(); SetDecor("ui_kultiran"); SelectFacing(0.3f);
+                g_transforms.clear(); SetDecor("ui_kultiran"); draw(); SelectFacing(0.3f);
                 Check(g_transforms.empty(), "list: no model, nothing placed");
                 *reinterpret_cast<uint8_t**>(object + 0x38) = listModel;
+                *reinterpret_cast<uint32_t*>(0x00AC436C) = 2;   // index past the list
+                g_transforms.clear(); SetDecor("ui_worgen"); draw();
+                Check(g_transforms.empty(), "list: index past the list, nothing placed");
+                *reinterpret_cast<uint32_t*>(0x00AC436C) = 1;
                 Check(kul->size > 1.0f && wor->turn != 0, "Kul Tiran larger, worgen turned");
             }
             else Check(false, "list decors in the table");

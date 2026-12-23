@@ -270,26 +270,23 @@ namespace foreverui::framing
 
     void SetScreen(int screen) { g_screen = screen == 2 ? 2 : 1; }
 
-    namespace { void PlaceSelect(); }
     namespace
     {
-        /// The list's character placed again when its decor changes (the decor may be named after the
-        /// character was placed); the original's placing first, so a decor without size or turn undoes ours.
-        void PlaceAgain()
-        {
-            if (!g_selectFacing || !Read<uint32_t>(0x00B6B200)) return;
-            g_selectFacing(Read<float>(0x00B6B204));
-            PlaceSelect();
-        }
+        bool g_placePending = false;   ///< the list's decor changed: place its character at the next drawing
+        bool g_placedByUs = false;     ///< the list's character is at our size or turn, not the game's
     }
 
+    /// Only notes the decor (23/12/2026): no model is touched here, as the interface names it during the
+    /// change of screen; the character is placed by the game's own call (SelectFacing) or at the first
+    /// drawing of the list's camera (CameraProperty, frame 2)
     void SetDecor(const char* stem)
     {
+        const int before = g_hint;
         g_hint = -1;
-        if (!stem) return;
-        for (int i = 0; i < kSceneCount; ++i)
-            if (kScenes[i].select && !std::strncmp(kScenes[i].name, "Select_", 7) && !_stricmp(kScenes[i].name + 7, stem)) g_hint = i;
-        PlaceAgain();
+        if (stem)
+            for (int i = 0; i < kSceneCount; ++i)
+                if (kScenes[i].select && !std::strncmp(kScenes[i].name, "Select_", 7) && !_stricmp(kScenes[i].name + 7, stem)) g_hint = i;
+        if (g_hint != before) g_placePending = true;
     }
 
     float TurnOf(const float* position)
@@ -444,14 +441,15 @@ namespace foreverui::framing
 
     namespace
     {
-        /// The list's selected character placed at its decor's size, turned with the eye; nothing outside a
-        /// list decor that has a size or a turn (the original's placing stays).
+        /// The list's selected character placed at its decor's size, turned with the eye; at the game's
+        /// own size and facing again when a plain decor follows ours; nothing else (the game's placing stays)
         void PlaceSelect()
         {
-            if (g_hint < 0 || !kScenes[g_hint].select) return;
-            const Scene& s = kScenes[g_hint];
-            const float turn = TurnAt(s);
-            if (s.size == 1.0f && turn == 0) return;
+            const bool ours = g_hint >= 0 && kScenes[g_hint].select;
+            const float turn = ours ? TurnAt(kScenes[g_hint]) : 0.0f;
+            const float size = ours ? kScenes[g_hint].size : 1.0f;
+            const bool plain = size == 1.0f && turn == 0;
+            if (plain && !g_placedByUs) return;
             if (!Read<uint32_t>(0x00B6B200) || !Read<uint32_t>(0x00B6B23C)) return;
             const uint32_t index = Read<uint32_t>(0x00AC436C);
             if (index >= Read<uint32_t>(0x00B6B23C)) return;
@@ -460,13 +458,16 @@ namespace foreverui::framing
             void* model = object ? Read<void*>(object + 0x38) : nullptr;
             if (!model) return;
             const float origin[3] = { 0, 0, 0 };
-            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, Read<float>(0x00B6B204) + turn, s.size);
+            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, Read<float>(0x00B6B204) + turn, size);
+            g_placedByUs = !plain;
         }
     }
 
     void __cdecl SelectFacing(float facing)
     {
         g_selectFacing(facing);
+        g_placedByUs = false;   // the game placed it at scale 1 (when it had a model)
+        g_placePending = false;
         PlaceSelect();
     }
 
@@ -479,6 +480,12 @@ namespace foreverui::framing
         SetScreen(frame);
         if (frame == 2)
         {
+            // the list's camera is being drawn: its character is live; a decor named since is placed now
+            if (id == 7 && g_placePending)
+            {
+                g_placePending = false;
+                PlaceSelect();
+            }
             // the character list: a decor's eye moves forward (MoveOf), the view tilts (CameraMatrix)
             float move[3];
             if (MoveOf(id, out, g_settings, move))
