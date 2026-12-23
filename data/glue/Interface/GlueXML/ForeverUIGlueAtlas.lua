@@ -239,4 +239,11 @@ ForeverUIGlue.atlas = {
 	["creditsscreen-assets-buttons-fastforward"] = { "interface\\ForeverUI\\credits\\creditsscreen-assets-buttons-fastforward", 0.000000, 1.000000, 0.000000, 1.000000, 22, 22, false, false, nil }, -- creditsscreen-assets-buttons-fastforward
 	["creditsscreen-selected"] = { "interface\\ForeverUI\\credits\\creditsscreen-selected", 0.000000, 0.937500, 0.000000, 0.984375, 480, 63, false, false, nil }, -- creditsscreen-selected
 	["creditsscreen-highlight"] = { "interface\\ForeverUI\\credits\\creditsscreen-highlight", 0.000000, 0.937500, 0.000000, 0.984375, 480, 63, false, false, nil }, -- creditsscreen-highlight
+	-- added without wow.export (23/12/2026): sizes as common-icon-undo; tools/glue_atlas.txt lists them for the next build
+	["common-icon-zoomin"] = { "interface\\ForeverUI\\common\\common-icon-zoomin", 0.000000, 1.000000, 0.000000, 1.000000, 25, 25, false, false, nil }, -- common-icon-zoomin
+	["common-icon-zoomin-disable"] = { "interface\\ForeverUI\\common\\common-icon-zoomin-disable", 0.000000, 1.000000, 0.000000, 1.000000, 25, 25, false, false, nil }, -- common-icon-zoomin-disable
+	["common-icon-zoomout"] = { "interface\\ForeverUI\\common\\common-icon-zoomout", 0.000000, 1.000000, 0.000000, 1.000000, 25, 25, false, false, nil }, -- common-icon-zoomout
+	["common-icon-zoomout-disable"] = { "interface\\ForeverUI\\common\\common-icon-zoomout-disable", 0.000000, 1.000000, 0.000000, 1.000000, 25, 25, false, false, nil }, -- common-icon-zoomout-disable
+	["charactercreate-icon-customize-torso"] = { "interface\\ForeverUI\\glues\\charactercreate-icon-customize-torso", 0.000000, 0.812500, 0.000000, 0.820312, 52, 52, false, false, nil }, -- charactercreate-icon-customize-torso
+	["transmog-icon-hidden"] = { "interface\\ForeverUI\\transmogrify\\transmog-icon-hidden", 0.000000, 0.906250, 0.000000, 0.750000, 29, 24, false, false, nil }, -- transmog-icon-hidden
 }

@@ -94,5 +94,20 @@ namespace foreverui::framing
     /// The target's descent (the tilt) for a camera at position and target (a known scene's, at the
     /// same scale, not frozen), with these settings; 0 for anything else.
     float TiltOf(const float* position, const float* target, const Settings& settings);
+    /// True when position and target are a known scene's camera at the same scale.
+    bool TargetKnown(const float* position, const float* target);
+
+    /// The zoom (0 to 100, ForeverUI_SetCreationZoom): 0 leaves the view exactly as above. Otherwise
+    /// the eye slides toward the character's eyes (aim x scale) down to the distance that shows the
+    /// view height at full zoom, never nearer than kNearest, and the view turns to the eyes.
+    constexpr float kNearest = 0.6f;   ///< M2 units; the cameras' near plane is 0.222
+    void SetZoom(float zoom);
+    float Zoom();
+    /// For a camera at position (a known scene's, any scale): the eye and the value of the camera's
+    /// target field that make the view of race and sex at this zoom; false at zoom 0 or for
+    /// anything unknown.
+    bool ZoomView(const float* position, const Settings& settings, uint32_t race, uint32_t sex, float zoom,
+                  float* eye, float* look);
+    int __cdecl LuaSetZoom(void* L);
     const Settings& CurrentSettings();
 }

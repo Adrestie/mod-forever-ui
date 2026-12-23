@@ -46,11 +46,13 @@ namespace
     const WXL_Api*  g_api = nullptr;
     InterfaceLoadFn g_load = nullptr;
     ValidateFn      g_validate = nullptr;
+    bool            g_framing = false;   ///< the three framing hooks are in place
 
     bool Ours(uintptr_t function)
     {
         return function == reinterpret_cast<uintptr_t>(&foreverui::CycleCharCustomization)
-            || function == reinterpret_cast<uintptr_t>(&foreverui::GetBarberShopStyleInfo);
+            || function == reinterpret_cast<uintptr_t>(&foreverui::GetBarberShopStyleInfo)
+            || (g_framing && function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetZoom));
     }
 
     void __cdecl OnValidate(uintptr_t function)
@@ -67,7 +69,10 @@ namespace
         // Each function goes only where the client has its original: the creation screen is a
         // glue screen, the barber is in the game.
         if (Names(toc, "GlueXML.toc"))
+        {
             reg("CycleCharCustomization", &foreverui::CycleCharCustomization);
+            if (g_framing) reg("ForeverUI_SetCreationZoom", &foreverui::framing::LuaSetZoom);
+        }
         else if (Names(toc, "FrameXML.toc"))
             reg("GetBarberShopStyleInfo", &foreverui::GetBarberShopStyleInfo);
         return g_load(toc, addOn, md5, status);
@@ -104,7 +109,8 @@ namespace
             api->Log(WXL_LOG_ERROR, kName, "framing: the camera matrix could not be hooked, no tilt");
             return;
         }
-        api->Log(WXL_LOG_INFO, kName, "framing ready: creation scale per race and sex, view tilted per scene");
+        g_framing = true;
+        api->Log(WXL_LOG_INFO, kName, "framing ready: creation scale per race and sex, view tilted per scene, zoom");
     }
 }
 

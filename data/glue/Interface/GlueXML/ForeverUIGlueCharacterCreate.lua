@@ -88,6 +88,10 @@ local TEXT = {
 	RESET_CAMERA = L.GLUECHARACTERCREATE_RESET_CAMERA,
 	ROTATE_LEFT = L.GLUECHARACTERCREATE_ROTATE_LEFT,
 	ROTATE_RIGHT = L.GLUECHARACTERCREATE_ROTATE_RIGHT,
+	ZOOM_IN = L.GLUECHARACTERCREATE_ZOOM_IN,
+	ZOOM_OUT = L.GLUECHARACTERCREATE_ZOOM_OUT,
+	HIDE_EQUIPMENT = L.GLUECHARACTERCREATE_HIDE_EQUIPMENT,
+	SHOW_EQUIPMENT = L.GLUECHARACTERCREATE_SHOW_EQUIPMENT,
 }
 
 -- Opens GlueTooltip on owner with one anchor only. GlueTooltip_SetOwner adds its point to the ones
@@ -1284,6 +1288,47 @@ randomAppearance:SetScript("OnClick", function()
 end)
 leftTooltip(randomAppearance, TEXT.RANDOMIZE_APPEARANCE)
 
+-- Show / hide the equipment (Maitre, 23/12/2026; camelot has no such button): wxl-modern-char's
+-- ModernLook_SetDressed(0 or 1), between ModernLook_Open and ModernLook_Close, which both put
+-- the clothes back; the model is not rebuilt. Shown dressed at each opening of the screen, kept
+-- while it stays open; hidden without that function.
+local dressButton = CreateFrame("Button", "ForeverUICharacterCreateDressButton", container)
+G.SquareIconButton(dressButton, "charactercreate-icon-customize-torso", 26, "OVERLAY")
+dressButton:SetPoint("TOPLEFT", randomAppearance, "TOPRIGHT", -5, 0)
+dressButton.mark = dressButton:CreateTexture(nil, "OVERLAY")
+G.PlaceAtlas(dressButton.mark, "transmog-icon-hidden", true)
+dressButton.mark:SetPoint("BOTTOMRIGHT", dressButton, "BOTTOMRIGHT", -8, 8)
+dressButton.mark:Hide()
+local function dressed()
+	return not dressButton.undressed
+end
+local function paintDress()
+	G.SetShown(dressButton.mark, not dressed())
+	dressButton.foreverIcon:SetDesaturated(not dressed())
+end
+-- shown only while the extension can dress and undress this screen's character
+local function updateDressButton()
+	local can = ModernLook_SetDressed ~= nil and look.open
+	if not can then
+		dressButton.undressed = nil
+	end
+	G.SetShown(dressButton, can)
+	paintDress()
+end
+dressButton:SetScript("OnClick", function(self)
+	PlaySound("igMainMenuOptionCheckBoxOn")
+	local result = ModernLook_SetDressed(dressed() and 0 or 1)
+	self.undressed = not G.Truthy(result)
+	paintDress()
+	if GlueTooltip:IsShown() then
+		self:GetScript("OnEnter")(self)
+	end
+end)
+dressButton:SetScript("OnEnter", function(self)
+	showTip(self, dressed() and TEXT.HIDE_EQUIPMENT or TEXT.SHOW_EQUIPMENT, "BOTTOMRIGHT", "TOPLEFT", 9, -9)
+end)
+dressButton:SetScript("OnLeave", function() GlueTooltip:Hide() end)
+
 -- CharacterCustomizeOptions. Rows are 46 apart instead of camelot's 48 while the panel
 -- keeps camelot's height, leaving more room at the bottom
 local ROW_W, ROW_H, ROW_GAP, CAMELOT_GAP = 265, 38, 46, 48
@@ -1329,9 +1374,13 @@ end
 -- One row: [<] [box] [>] (DropdownWithSteppersLargeTemplate)
 local rows = {}
 local wireRow   -- the box's scripts (list, hover, wheel), given to every row, the late ones too
+local autoZoom  -- zooms on the head or the body for the setting of row i (set with the zoom below)
 
 -- One step on row i: the extension's option, or the 3.3.5 setting
 local function stepSetting(i, backward)
+	if autoZoom then
+		autoZoom(i)
+	end
 	if modern then
 		local option = optionOf(i)
 		if option then
@@ -1857,6 +1906,9 @@ local function openMenu(row)
 	if not list then
 		return
 	end
+	if autoZoom then
+		autoZoom(row.i)
+	end
 	local n = #list
 	local selected = rank(list, index(row.i)) or 1
 	local columns = (n > 36 and 4) or (n > 24 and 3) or (n > 10 and 2) or 1
@@ -2199,16 +2251,17 @@ nameField:SetScript("OnEscapePressed", function()
 end)
 nameField:SetScript("OnEnterPressed", function() forwardButton:Click() end)
 
--- SmallButtons without zoom (3.3.5 has none at creation: the scenery camera belongs to its
--- model and follows it)
+-- SmallButtons: reset, zoom out, zoom in, then the rotation. 3.3.5 has no zoom at creation:
+-- wxl-forever-ui gives ForeverUI_SetCreationZoom (0 to 100), which moves the scene's camera
+-- toward the character's eyes; without it the zoom buttons stay hidden
 local DEFAULT_FACING = -15    -- client's CharacterCreate_OnShow
 local smallButtons = CreateFrame("Frame", nil, character)
 smallButtons:SetFrameLevel(character:GetFrameLevel() + 4)
 smallButtons:SetPoint("TOPLEFT", character, "TOPLEFT", 40, -30)
 local sizeSmallButtons = bronzeFrame(smallButtons, {}, 8)
 -- HorizontalLayoutFrame: 10, 48 per button with -5 spacing, 30 more before rotation, 10
-local SMALL_BUTTONS_X = { 10, 10 + 43 + 30, 10 + 86 + 30 }
-sizeSmallButtons(SMALL_BUTTONS_X[3] + 48 + 10, 10 + 48 + 10)
+local SMALL_BUTTONS_X = { 10, 10 + 43, 10 + 86, 10 + 129 + 30, 10 + 172 + 30 }
+local SMALL_BUTTONS_NO_ZOOM = { 10, 10 + 43 + 30, 10 + 86 + 30 }
 
 -- Square button in the small-button frame; x: left offset; text: tooltip
 local function smallButton(icon, x, text)
@@ -2224,6 +2277,159 @@ end
 
 -- ResetSubjectRotation: back to the default facing in 0.25 s
 local resetButton = smallButton("common-icon-undo", SMALL_BUTTONS_X[1], TEXT.RESET_CAMERA)
+
+-- Zoom (CustomizationUI: ZoomCamera, clickAmount 20, holdAmountPerSecond 200, 0 to 100,
+-- ZOOM_TIME_SECONDS 0.25; the wheel 20 a notch). Each option zooms by itself: the head for
+-- the face's settings, the whole body otherwise (cameraZoomLevel of the categories); back to 0
+-- on step 1 and when race or sex changes. At 0 the view is the framing's, unchanged.
+local ZOOM_TIME, ZOOM_STEP, ZOOM_PER_SECOND, ZOOM_HEAD = 0.25, 20, 200, 70
+local zoom = { now = 0, wanted = 0 }
+local zoomer = CreateFrame("Frame", nil, character)
+local zoomOut, zoomIn
+local function canZoom()
+	return ForeverUI_SetCreationZoom ~= nil
+end
+local function applyZoom(value)
+	zoom.now = value
+	if canZoom() then
+		ForeverUI_SetCreationZoom(value)
+	end
+	if zoomIn then
+		for _, b in ipairs({ { zoomIn, value < 100, "common-icon-zoomin" }, { zoomOut, value > 0, "common-icon-zoomout" } }) do
+			if b[2] then b[1]:Enable() else b[1]:Disable() end
+			G.PlaceAtlas(b[1].foreverIcon, b[2] and b[3] or (b[3] .. "-disable"))
+		end
+	end
+end
+-- to: wanted zoom; time: seconds to get there (0: at once)
+local function zoomTo(to, time)
+	to = math.max(0, math.min(100, to))
+	zoom.wanted, zoom.from, zoom.t, zoom.time = to, zoom.now, 0, time or ZOOM_TIME
+	if zoom.time <= 0 or zoom.now == to then
+		zoom.from = nil
+		applyZoom(to)
+		return
+	end
+	zoomer:SetScript("OnUpdate", function(_, elapsed)
+		zoom.t = zoom.t + elapsed
+		local p = math.min(1, zoom.t / zoom.time)
+		p = p * p * (3 - 2 * p)    -- smooth start and stop
+		applyZoom(zoom.from + (zoom.wanted - zoom.from) * p)
+		if p >= 1 then
+			zoom.from = nil
+			zoomer:SetScript("OnUpdate", nil)
+		end
+	end)
+end
+local function zoomBy(amount, time)
+	zoomTo((zoom.from and zoom.wanted or zoom.now) + amount, time)
+end
+-- Back to 0 at once (step 1, screen shown or hidden, race or sex changed)
+local function resetZoom()
+	zoomer:SetScript("OnUpdate", nil)
+	zoom.from, zoom.kind = nil, nil
+	zoom.wanted = 0
+	applyZoom(0)
+end
+local function zoomButton(icon, x, text, sign)
+	local b = smallButton(icon, x, text)
+	G.Hook(b, "OnMouseDown", function(self)
+		self.held, self.pending = false, 0.25
+		self:SetScript("OnUpdate", function(me, elapsed)
+			if me.pending then
+				me.pending = me.pending - elapsed
+				if me.pending >= 0 then
+					return
+				end
+				elapsed = -me.pending
+				me.pending = nil
+			end
+			me.held = true
+			zoomBy(sign * ZOOM_PER_SECOND * elapsed, 0)
+		end)
+	end)
+	G.Hook(b, "OnMouseUp", function(self) self.pending = nil; self:SetScript("OnUpdate", nil) end)
+	G.Hook(b, "OnHide", function(self) self.pending = nil; self:SetScript("OnUpdate", nil) end)
+	b:SetScript("OnClick", function(self)
+		PlaySound("igMainMenuOptionCheckBoxOn")
+		if not self.held then
+			zoomBy(sign * ZOOM_STEP)
+		end
+	end)
+	return b
+end
+zoomOut = zoomButton("common-icon-zoomout", SMALL_BUTTONS_X[2], TEXT.ZOOM_OUT, -1)
+zoomIn = zoomButton("common-icon-zoomin", SMALL_BUTTONS_X[3], TEXT.ZOOM_IN, 1)
+-- the wheel over the character (the settings panel and its boxes keep theirs)
+character:EnableMouseWheel(true)
+character:SetScript("OnMouseWheel", function(_, delta)
+	if canZoom() then
+		zoomBy(delta > 0 and ZOOM_STEP or -ZOOM_STEP)
+	end
+end)
+-- the place of each small button, with or without the zoom
+local function layoutSmallButtons()
+	local with = canZoom()
+	local x = with and SMALL_BUTTONS_X or SMALL_BUTTONS_NO_ZOOM
+	G.SetShown(zoomOut, with)
+	G.SetShown(zoomIn, with)
+	local order = with and { resetButton, zoomOut, zoomIn, smallButtons.left, smallButtons.right }
+		or { resetButton, smallButtons.left, smallButtons.right }
+	for k, b in ipairs(order) do
+		if b then
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", smallButtons, "TOPLEFT", x[k], -10)
+		end
+	end
+	sizeSmallButtons(x[#x] + 48 + 10, 10 + 48 + 10)
+end
+
+-- Automatic zoom per setting: the head for the face's settings (camelot's categories with a
+-- cameraZoomLevel), the whole body for skin, tattoos, body and the others
+local HEAD_WORDS = { "visage", "face", "cheveu", "hair", "coiff", "yeux", "eye", "œil", "oeil", "barbe", "beard",
+	"pilosit", "moustache", "favoris", "corne", "horn", "oreille", "ear", "dent", "tusk", "défense", "bouche",
+	"lèvre", "nez", "sourcil", "brow", "maquillage", "makeup", "piercing", "bijou", "jewel", "cou", "crinière",
+	"mane", "museau", "snout", "bec", "plume", "feather", "tête", "head" }
+local function headSetting(name)
+	name = string.lower(name or "")
+	for _, w in ipairs(HEAD_WORDS) do
+		if string.find(name, w, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+-- the 3.3.5 settings: skin (1) shows the body, face, hair and facial hair the head
+autoZoom = function(i)
+	if not canZoom() then
+		return
+	end
+	local head
+	if modern then
+		local option = modern.options[modern.offset + i]
+		head = option and headSetting((ModernLook_Option(option)))
+	else
+		head = i >= 2
+	end
+	local kind = head and "head" or "body"
+	-- a new kind of setting zooms; the same kind keeps the player's own zoom
+	if zoom.kind ~= kind then
+		zoom.kind = kind
+		zoomTo(head and ZOOM_HEAD or 0)
+	end
+end
+-- race or sex changed: back to the whole character
+zoomer.watch = CreateFrame("Frame", nil, character)
+zoomer.watch:SetScript("OnUpdate", function()
+	local race, sex = GetSelectedRace and GetSelectedRace(), GetSelectedSex and GetSelectedSex()
+	if race ~= zoom.race or sex ~= zoom.sex then
+		zoom.race, zoom.sex = race, sex
+		if zoom.now ~= 0 or zoom.from then
+			resetZoom()
+		end
+		zoom.kind = nil
+	end
+end)
 resetButton:SetScript("OnClick", function(self)
 	PlaySound("igMainMenuOptionCheckBoxOn")
 	local origin, t = GetCharacterCreateFacing(), 0
@@ -2272,8 +2478,11 @@ local function rotate(b, step, perSecond)
 		end
 	end)
 end
-rotate(smallButton("common-icon-rotateleft", SMALL_BUTTONS_X[2], TEXT.ROTATE_LEFT), -10, -100)
-rotate(smallButton("common-icon-rotateright", SMALL_BUTTONS_X[3], TEXT.ROTATE_RIGHT), 10, 100)
+smallButtons.left = smallButton("common-icon-rotateleft", SMALL_BUTTONS_X[4], TEXT.ROTATE_LEFT)
+smallButtons.right = smallButton("common-icon-rotateright", SMALL_BUTTONS_X[5], TEXT.ROTATE_RIGHT)
+rotate(smallButtons.left, -10, -100)
+rotate(smallButtons.right, 10, 100)
+layoutSmallButtons()
 
 -- ------------------------------------------------------------ Steps
 
@@ -2313,6 +2522,9 @@ local function showMode(mode)
 		G.SetShown(f, one)
 	end
 	G.SetShown(character, not one)
+	if one or forward ~= mode then
+		resetZoom()
+	end
 	G.SetShown(CharacterCreateNameEdit, not one)
 	G.SetShown(randomName, ALLOW_RANDOM_NAME_BUTTON and true or false)
 	if one then
@@ -2367,6 +2579,10 @@ end)
 G.HookFunction("CharacterChangeFixup", refresh)
 G.Hook(CharacterCreate, "OnShow", function()
 	openLook()
+	dressButton.undressed = nil   -- ModernLook_Open dressed the character
+	updateDressButton()
+	layoutSmallButtons()
+	resetZoom()
 	placeEdges()
 	state.mode = 0
 	refresh()
@@ -2381,6 +2597,7 @@ end)
 G.Hook(CharacterCreate, "OnHide", function()
 	closeMenu(false)
 	closeLook()
+	resetZoom()
 end)
 
 -- ------------------------------------------------------------ Short screens

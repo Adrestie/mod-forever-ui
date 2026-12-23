@@ -163,6 +163,18 @@ namespace foreverui::framing
         return 0;
     }
 
+    bool TargetKnown(const float* position, const float* target)
+    {
+        for (const Scene& s : kScenes)
+        {
+            const float k = ScaleTo(position, s.camera);
+            if (!k) continue;
+            const float kt = ScaleTo(target, s.target);
+            return kt && std::fabs(kt - k) <= 0.01f * k;
+        }
+        return false;
+    }
+
     float TiltOf(const float* position, const float* target, const Settings& settings)
     {
         for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
@@ -175,6 +187,77 @@ namespace foreverui::framing
             const float feet = settings.FeetOf(i, s.feet);
             return k * (s.tilt + (feet - s.feet) * s.perScreen);
         }
+        return 0;
+    }
+
+    float g_zoom = 0;
+
+    void SetZoom(float zoom) { g_zoom = zoom < 0 ? 0 : zoom > 100 ? 100 : zoom; }
+    float Zoom() { return g_zoom; }
+
+    bool ZoomView(const float* position, const Settings& settings, uint32_t race, uint32_t sex, float zoom,
+                  float* eye, float* look)
+    {
+        if (!(zoom > 0) || sex > 1) return false;
+        const Race* r = nullptr;
+        for (const Race& x : kRaces) if (x.id == race) r = &x;
+        if (!r) return false;
+        for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
+        {
+            const Scene& s = kScenes[i];
+            const float k = ScaleTo(position, s.camera);
+            if (!k) continue;
+            const float f = (zoom > 100 ? 100 : zoom) / 100.0f;
+            const float size = r->scale[sex] * settings.SizeOf(race, sex);
+            const float tilt = s.frozen ? 0 : k * (s.tilt + (settings.FeetOf(i, s.feet) - s.feet) * s.perScreen);
+            float P[3], Pe[3], T[3], H[3];
+            for (int j = 0; j < 3; ++j)
+            {
+                P[j] = k * s.camera[j];
+                Pe[j] = P[j];
+                T[j] = k * s.target[j];
+                H[j] = k * s.attach[j];
+            }
+            Pe[2] -= k * s.descent;          // where the eye is (frozen scenes: lowered)
+            T[2] -= tilt;                    // where the view points (other scenes: tilted)
+            H[2] += k * r->aim[sex] * size;  // the eyes of the character
+            float d0 = 0;
+            for (int j = 0; j < 3; ++j) d0 += (Pe[j] - H[j]) * (Pe[j] - H[j]);
+            d0 = std::sqrt(d0);
+            if (!(d0 > 0)) return false;
+            float full = k * r->view[sex] * size / (2 * s.tanHalf);
+            if (full < k * kNearest) full = k * kNearest;   // never into the face
+            if (full > d0) full = d0;
+            const float d = d0 + (full - d0) * f;
+            for (int j = 0; j < 3; ++j)
+            {
+                eye[j] = H[j] + (Pe[j] - H[j]) * (d / d0);
+                const float point = (Pe[j] + T[j] - P[j]) + (H[j] - (Pe[j] + T[j] - P[j])) * f;   // looked at
+                look[j] = P[j] + (point - eye[j]);   // 0x4BECF0 takes the direction from the camera's own place
+            }
+            return true;
+        }
+        return false;
+    }
+
+    namespace
+    {
+        bool CreationRaceSex(uint32_t* race, uint32_t* sex)
+        {
+            const uintptr_t creation = Read<uintptr_t>(kCreation);
+            if (!creation) return false;
+            *race = Read<uint32_t>(creation + 0x18);
+            *sex = Read<uint32_t>(creation + 0x1C);
+            return true;
+        }
+    }
+
+    int __cdecl LuaSetZoom(void* L)
+    {
+        using IsNumberFn = int(__cdecl*)(void*, int);
+        using ToNumberFn = double(__cdecl*)(void*, int);
+        if (reinterpret_cast<IsNumberFn>(0x0084DF20)(L, 1)) SetZoom(float(reinterpret_cast<ToNumberFn>(0x0084E030)(L, 1)));
+        else SetZoom(0);
         return 0;
     }
 
@@ -197,6 +280,13 @@ namespace foreverui::framing
         if ((id != 7 && id != 8) || !object || !out) return result;
         const uintptr_t frame = Read<uintptr_t>(kCreationFrame);
         if (!frame || Read<void*>(frame + 0x2A4) != object) return result;
+        float eye[3], look[3];
+        uint32_t race, sex;
+        if (id == 7 && g_zoom > 0 && CreationRaceSex(&race, &sex) && ZoomView(out, g_settings, race, sex, g_zoom, eye, look))
+        {
+            out[0] = eye[0]; out[1] = eye[1]; out[2] = eye[2];
+            return result;
+        }
         const float descent = DescentOf(id, out, g_settings);
         out[2] -= descent;
         return result;
@@ -209,6 +299,17 @@ namespace foreverui::framing
         // 0x4BECF0 points the view from the camera's fields: position +0x3C, target +0x64
         float* position = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x3C);
         float* target = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x64);
+        float eye[3], look[3];
+        uint32_t race, sex;
+        if (g_zoom > 0 && TargetKnown(position, target) && CreationRaceSex(&race, &sex)
+            && ZoomView(position, g_settings, race, sex, g_zoom, eye, look))
+        {
+            const float keep[3] = { target[0], target[1], target[2] };
+            target[0] = look[0]; target[1] = look[1]; target[2] = look[2];   // for this call only
+            const uintptr_t result = g_cameraMatrix(camera, out, flag);
+            target[0] = keep[0]; target[1] = keep[1]; target[2] = keep[2];
+            return result;
+        }
         const float tilt = TiltOf(position, target, g_settings);
         if (tilt == 0) return g_cameraMatrix(camera, out, flag);
         const float keep = target[2];

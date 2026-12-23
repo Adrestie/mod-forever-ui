@@ -21,6 +21,8 @@ from foreverui import mpq  # noqa: E402
 # 0.227 at 1920x1080, 0.228 at 1366x768 (the old 0.339 was a misreading); v3 reads its values from calage.json
 FEET, VF, HAIR, TOP_MAX = 0.23, 0.5, 1.0, 0.98
 BAR = 0.228
+# zoom: eyes 8 % of the height under the top of the head; at full zoom 40 % of the height is seen
+EYES, FULL_VIEW = 0.08, 0.40
 SCENE = dict(Human='Human', Orc='Orc', Dwarf='Dwarf', NightElf='NightElf', Scourge='Scourge', Tauren='Tauren',
              BloodElf='BloodElf', Draenei='Draenei', Gnome='Dwarf', Troll='Orc', Goblin='Orc', Worgen='Human',
              Vulpera='Orc', MagharOrc='Orc', DarkIronDwarf='Dwarf', Mechagnome='Dwarf', Nightborne='BloodElf',
@@ -169,18 +171,23 @@ def main():
            '    /// A scene, known by its camera\'s place (camera 0 of UI_<scene>.m2): the common descent of camera and',
            '    /// target, descent: the camera lowered (frozen scenes only); tilt: the target lowered, the camera kept; perScreen: target descent for one screen height; feet: their height on screen; frozen: validated by Maitre, no tilt ever.',
            '    /// All in the M2\'s units: the game hands them back scaled with the scene (0.41 on 23/12/2026).',
-           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; };',
+           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; };',
+           '    /// attach: where the character stands (attachment 0); tanHalf: tangent of half the vertical view angle (VF x the M2\'s).',
            '    constexpr Scene kScenes[] = {']
     for s, v in sorted(scenes.items()):
-        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s },  // tilt %.1f deg' % (
-            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', v['tilt']))
-    out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen, male then female.',
-            '    struct Race { uint32_t id; float scale[2]; };', '    constexpr Race kRaces[] = {']
+        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s, { %.6ff, %.6ff, %.6ff }, %.5ff },  // tilt %.1f deg' % (
+            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', *v['A'], math.tan(VF * v['fov'] / 2), v['tilt']))
+    out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen, male then female; for the zoom, at scale 1:',
+            '    /// aim, the height of the eyes above the feet; view, the height seen at full zoom (head and shoulders),',
+            '    /// both through the gap measured on Maitre\'s screenshots.',
+            '    struct Race { uint32_t id; float scale[2]; float aim[2]; float view[2]; };', '    constexpr Race kRaces[] = {']
     by = {}
     for r in races: by.setdefault((r['race'], r['nom']), {})[r['sexe']] = r
     for (rid, nom), v in sorted(by.items()):
-        out.append('        { %d, { %.4ff, %.4ff } },  // %s: on screen %.3f-%.3f / %.3f-%.3f' % (
-            rid, v[0]['scale'], v[1]['scale'], nom, v[0]['feet'], v[0]['top'], v[1]['feet'], v[1]['top']))
+        aim = [v[x]['pieds'] + (v[x]['tete'] - v[x]['pieds']) * (1 - EYES) * v[x]['gap'] for x in (0, 1)]
+        view = [(v[x]['tete'] - v[x]['pieds']) * FULL_VIEW * v[x]['gap'] for x in (0, 1)]
+        out.append('        { %d, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff } },  // %s: on screen %.3f-%.3f / %.3f-%.3f' % (
+            rid, v[0]['scale'], v[1]['scale'], aim[0], aim[1], view[0], view[1], nom, v[0]['feet'], v[0]['top'], v[1]['feet'], v[1]['top']))
     out += ['    };', '}', '']
     dst = os.path.join(HERE, '..', 'src', 'FramingTable.hpp')
     open(dst, 'w', encoding='utf-8', newline='\n').write('\n'.join(out))

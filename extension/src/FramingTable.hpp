@@ -9,42 +9,45 @@ namespace foreverui::framing
     /// A scene, known by its camera's place (camera 0 of UI_<scene>.m2): the common descent of camera and
     /// target, descent: the camera lowered (frozen scenes only); tilt: the target lowered, the camera kept; perScreen: target descent for one screen height; feet: their height on screen; frozen: validated by Maitre, no tilt ever.
     /// All in the M2's units: the game hands them back scaled with the scene (0.41 on 23/12/2026).
-    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; };
+    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; };
+    /// attach: where the character stands (attachment 0); tanHalf: tangent of half the vertical view angle (VF x the M2's).
     constexpr Scene kScenes[] = {
-        { "BloodElf", { -4.601082f, 4.125260f, 0.678569f }, { 2.608921f, -1.196223f, 1.217782f }, 0.4660f, 0.0000f, 3.8537f, 0.277f, true },  // tilt 0.0 deg
-        { "Draenei", { 7.247286f, 1.380836f, 0.564962f }, { 2.524013f, 1.449525f, 0.888461f }, 0.0000f, 0.3061f, 2.2870f, 0.230f, false },  // tilt 3.7 deg
-        { "Dwarf", { 1.900555f, 1.140339f, -0.971989f }, { -6.380658f, 1.050301f, -0.160956f }, 0.1196f, 0.0000f, 4.8509f, 0.259f, true },  // tilt 0.0 deg
-        { "Human", { -221.982773f, -81.885597f, -2.298278f }, { -230.492844f, -79.174667f, -1.755076f }, 0.0000f, 0.8098f, 6.5044f, 0.230f, false },  // tilt 5.2 deg
-        { "NightElf", { 4.836491f, -0.406199f, 2.855624f }, { 0.052556f, -0.386234f, 3.082384f }, 0.0000f, 0.4967f, 2.5678f, 0.230f, false },  // tilt 5.9 deg
-        { "Orc", { 4.661776f, 0.034151f, 0.239368f }, { -0.323913f, 0.032708f, 1.183197f }, 0.0000f, 0.4139f, 2.9228f, 0.230f, false },  // tilt 4.7 deg
-        { "Scourge", { 3.794691f, 0.000000f, 0.468095f }, { -1.444178f, 0.000000f, 1.167173f }, 0.0000f, 0.4689f, 3.0569f, 0.230f, false },  // tilt 5.1 deg
-        { "Tauren", { 4.788491f, -0.004900f, 0.453950f }, { -0.642509f, -0.007164f, 1.011716f }, 0.0000f, 0.4259f, 3.1669f, 0.230f, false },  // tilt 4.5 deg
+        { "BloodElf", { -4.601082f, 4.125260f, 0.678569f }, { 2.608921f, -1.196223f, 1.217782f }, 0.4660f, 0.0000f, 3.8537f, 0.277f, true, { -0.044949f, 0.763577f, 0.012550f }, 0.21463f },  // tilt 0.0 deg
+        { "Draenei", { 7.247286f, 1.380836f, 0.564962f }, { 2.524013f, 1.449525f, 0.888461f }, 0.0000f, 0.3061f, 2.2870f, 0.230f, false, { 2.503947f, 1.436978f, -0.037393f }, 0.24207f },  // tilt 3.7 deg
+        { "Dwarf", { 1.900555f, 1.140339f, -0.971989f }, { -6.380658f, 1.050301f, -0.160956f }, 0.1196f, 0.0000f, 4.8509f, 0.259f, true, { -2.888400f, 1.111359f, -1.291604f }, 0.29147f },  // tilt 0.0 deg
+        { "Human", { -221.982773f, -81.885597f, -2.298278f }, { -230.492844f, -79.174667f, -1.755076f }, 0.0000f, 0.8098f, 6.5044f, 0.230f, false, { -225.181595f, -80.835083f, -3.064997f }, 0.36397f },  // tilt 5.2 deg
+        { "NightElf", { 4.836491f, -0.406199f, 2.855624f }, { 0.052556f, -0.386234f, 3.082384f }, 0.0000f, 0.4967f, 2.5678f, 0.230f, false, { -0.000000f, -0.277778f, 1.874861f }, 0.26795f },  // tilt 5.9 deg
+        { "Orc", { 4.661776f, 0.034151f, 0.239368f }, { -0.323913f, 0.032708f, 1.183197f }, 0.0000f, 0.4139f, 2.9228f, 0.230f, false, { -0.227306f, -0.019759f, -0.006348f }, 0.29147f },  // tilt 4.7 deg
+        { "Scourge", { 3.794691f, 0.000000f, 0.468095f }, { -1.444178f, 0.000000f, 1.167173f }, 0.0000f, 0.4689f, 3.0569f, 0.230f, false, { -0.000000f, 0.000000f, 0.040516f }, 0.29147f },  // tilt 5.1 deg
+        { "Tauren", { 4.788491f, -0.004900f, 0.453950f }, { -0.642509f, -0.007164f, 1.011716f }, 0.0000f, 0.4259f, 3.1669f, 0.230f, false, { 0.358408f, -0.013591f, -0.133480f }, 0.29147f },  // tilt 4.5 deg
     };
 
-    /// A race (ChrRaces id): its scale on the creation screen, male then female.
-    struct Race { uint32_t id; float scale[2]; };
+    /// A race (ChrRaces id): its scale on the creation screen, male then female; for the zoom, at scale 1:
+    /// aim, the height of the eyes above the feet; view, the height seen at full zoom (head and shoulders),
+    /// both through the gap measured on Maitre's screenshots.
+    struct Race { uint32_t id; float scale[2]; float aim[2]; float view[2]; };
     constexpr Race kRaces[] = {
-        { 1, { 0.8700f, 0.9193f } },  // Human: on screen 0.230-0.950 / 0.227-0.937
-        { 2, { 0.8518f, 0.9351f } },  // Orc: on screen 0.226-0.946 / 0.228-0.898
-        { 3, { 1.2424f, 1.2599f } },  // Dwarf: on screen 0.254-0.921 / 0.258-0.922
-        { 4, { 0.7722f, 0.8152f } },  // NightElf: on screen 0.228-0.948 / 0.229-0.939
-        { 5, { 0.8173f, 0.7984f } },  // Scourge: on screen 0.230-0.910 / 0.229-0.909
-        { 6, { 0.5693f, 0.6277f } },  // Tauren: on screen 0.229-0.949 / 0.228-0.938
-        { 7, { 1.4007f, 1.2414f } },  // Gnome: on screen 0.258-0.901 / 0.259-0.927
-        { 8, { 0.8597f, 0.8478f } },  // Troll: on screen 0.229-0.949 / 0.226-0.936
-        { 9, { 1.3413f, 1.2594f } },  // Goblin: on screen 0.228-0.848 / 0.229-0.849
-        { 10, { 0.8154f, 0.8823f } },  // BloodElf: on screen 0.277-0.994 / 0.276-0.982
-        { 11, { 0.7579f, 0.8618f } },  // Draenei: on screen 0.230-0.950 / 0.230-0.940
-        { 22, { 0.7148f, 0.7132f } },  // Worgen: on screen 0.225-0.945 / 0.230-0.940
-        { 23, { 1.3362f, 1.2853f } },  // Vulpera: on screen 0.226-0.846 / 0.229-0.849
-        { 24, { 0.8518f, 0.8825f } },  // MagharOrc: on screen 0.226-0.946 / 0.228-0.898
-        { 25, { 1.2424f, 1.2264f } },  // DarkIronDwarf: on screen 0.254-0.921 / 0.258-0.929
-        { 26, { 1.4030f, 1.3608f } },  // Mechagnome: on screen 0.259-0.902 / 0.259-0.908
-        { 27, { 0.7263f, 0.7823f } },  // Nightborne: on screen 0.275-1.015 / 0.275-1.002
-        { 28, { 0.4614f, 0.5928f } },  // HighmountainTauren: on screen 0.229-0.949 / 0.228-0.938
-        { 29, { 0.8423f, 0.8823f } },  // VoidElf: on screen 0.230-0.950 / 0.229-0.939
-        { 30, { 0.7407f, 0.8545f } },  // LightforgedDraenei: on screen 0.230-0.950 / 0.230-0.940
-        { 31, { 0.7250f, 0.7381f } },  // ZandalariTroll: on screen 0.227-0.947 / 0.226-0.936
-        { 52, { 0.6969f, 0.7189f } },  // KulTiran: on screen 0.229-0.949 / 0.227-0.937
+        { 1, { 0.8700f, 0.9193f }, { 1.8604f, 1.7224f }, { 0.8089f, 0.7519f } },  // Human: on screen 0.230-0.950 / 0.227-0.937
+        { 2, { 0.8518f, 0.9351f }, { 2.2344f, 1.7774f }, { 0.9767f, 0.7754f } },  // Orc: on screen 0.226-0.946 / 0.228-0.898
+        { 3, { 1.2424f, 1.2599f }, { 1.3938f, 1.3678f }, { 0.6108f, 0.5960f } },  // Dwarf: on screen 0.254-0.921 / 0.258-0.922
+        { 4, { 0.7722f, 0.8152f }, { 2.1816f, 2.0510f }, { 0.9516f, 0.8926f } },  // NightElf: on screen 0.228-0.948 / 0.229-0.939
+        { 5, { 0.8173f, 0.7984f }, { 1.7011f, 1.6751f }, { 0.7396f, 0.7296f } },  // Scourge: on screen 0.230-0.910 / 0.229-0.909
+        { 6, { 0.5693f, 0.6277f }, { 3.0170f, 2.6911f }, { 1.3139f, 1.1740f } },  // Tauren: on screen 0.229-0.949 / 0.228-0.938
+        { 7, { 1.4007f, 1.2414f }, { 1.1995f, 1.1518f }, { 0.5224f, 0.5012f } },  // Gnome: on screen 0.258-0.901 / 0.259-0.927
+        { 8, { 0.8597f, 0.8478f }, { 2.0984f, 2.2274f }, { 0.9132f, 0.9745f } },  // Troll: on screen 0.229-0.949 / 0.226-0.936
+        { 9, { 1.3413f, 1.2594f }, { 1.0878f, 1.2646f }, { 0.4747f, 0.5507f } },  // Goblin: on screen 0.228-0.848 / 0.229-0.849
+        { 10, { 0.8154f, 0.8823f }, { 1.8740f, 1.7376f }, { 0.8148f, 0.7572f } },  // BloodElf: on screen 0.277-0.994 / 0.276-0.982
+        { 11, { 0.7579f, 0.8618f }, { 1.9669f, 1.7286f }, { 0.8556f, 0.7511f } },  // Draenei: on screen 0.230-0.950 / 0.230-0.940
+        { 22, { 0.7148f, 0.7132f }, { 2.2459f, 2.2383f }, { 0.9847f, 0.9732f } },  // Worgen: on screen 0.225-0.945 / 0.230-0.940
+        { 23, { 1.3362f, 1.2853f }, { 1.0815f, 1.0702f }, { 0.4741f, 0.4666f } },  // Vulpera: on screen 0.226-0.846 / 0.229-0.849
+        { 24, { 0.8518f, 0.8825f }, { 2.2344f, 1.7774f }, { 0.9767f, 0.7754f } },  // MagharOrc: on screen 0.226-0.946 / 0.228-0.898
+        { 25, { 1.2424f, 1.2264f }, { 1.3938f, 1.3678f }, { 0.6108f, 0.5960f } },  // DarkIronDwarf: on screen 0.254-0.921 / 0.258-0.929
+        { 26, { 1.4030f, 1.3608f }, { 1.1997f, 1.1518f }, { 0.5216f, 0.5008f } },  // Mechagnome: on screen 0.259-0.902 / 0.259-0.908
+        { 27, { 0.7263f, 0.7823f }, { 2.2139f, 2.0420f }, { 0.9656f, 0.8900f } },  // Nightborne: on screen 0.275-1.015 / 0.275-1.002
+        { 28, { 0.4614f, 0.5928f }, { 3.2852f, 2.7704f }, { 1.4305f, 1.2084f } },  // HighmountainTauren: on screen 0.229-0.949 / 0.228-0.938
+        { 29, { 0.8423f, 0.8823f }, { 1.8112f, 1.7376f }, { 0.7875f, 0.7572f } },  // VoidElf: on screen 0.230-0.950 / 0.229-0.939
+        { 30, { 0.7407f, 0.8545f }, { 1.9669f, 1.7286f }, { 0.8556f, 0.7511f } },  // LightforgedDraenei: on screen 0.230-0.950 / 0.230-0.940
+        { 31, { 0.7250f, 0.7381f }, { 2.4982f, 2.5125f }, { 1.0918f, 1.0993f } },  // ZandalariTroll: on screen 0.227-0.947 / 0.226-0.936
+        { 52, { 0.6969f, 0.7189f }, { 2.3198f, 2.1888f }, { 1.0099f, 0.9560f } },  // KulTiran: on screen 0.229-0.949 / 0.227-0.937
     };
 }

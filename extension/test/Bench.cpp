@@ -400,6 +400,71 @@ namespace
                 Check(std::fabs(TiltOf(cam, tgt, st) - want) < 1e-4f && DescentOf(7, cam, st) == k * s.descent,
                       "feet setting moves the tilt only, never a frozen scene");
             }
+        // the zoom: 0 changes nothing (all the cases above ran at 0); at 100 the eye nears the
+        // character's eyes but never closer than kNearest, and the view points at them
+        {
+            Check(Zoom() == 0, "zoom 0 at start");
+            SetZoom(150); Check(Zoom() == 100, "zoom bounded to 100");
+            SetZoom(-5); Check(Zoom() == 0, "zoom bounded to 0");
+            int zoomed = 0;
+            float nearest = 1e9f, farthest = 0;
+            for (const Scene& s : kScenes)
+                for (float k : { 1.0f, 0.4104f })
+                    for (const Race& r : kRaces)
+                        for (uint32_t sex : { 0u, 1u })
+                        {
+                            const float cam[3] = { k * s.camera[0], k * s.camera[1], k * s.camera[2] };
+                            Settings st;
+                            float eye[3], look[3];
+                            Check(!ZoomView(cam, st, r.id, sex, 0, eye, look), "zoom 0: no change");
+                            float prev = 1e9f;
+                            for (float z : { 25.0f, 50.0f, 100.0f })
+                            {
+                                if (!ZoomView(cam, st, r.id, sex, z, eye, look)) { Check(false, "zoom on a known scene"); continue; }
+                                const float size = r.scale[sex];
+                                const float H[3] = { k * s.attach[0], k * s.attach[1], k * (s.attach[2] + r.aim[sex] * size) };
+                                float d = 0, dot = 0, n1 = 0, n2 = 0;
+                                for (int j = 0; j < 3; ++j)
+                                {
+                                    d += (eye[j] - H[j]) * (eye[j] - H[j]);
+                                    const float a = look[j] - cam[j], c = H[j] - eye[j];
+                                    dot += a * c; n1 += a * a; n2 += c * c;
+                                }
+                                d = std::sqrt(d);
+                                Check(d < prev + 1e-5f, "the eye nears as the zoom grows");
+                                prev = d;
+                                Check(d >= k * kNearest - 1e-4f, "never nearer than kNearest");
+                                if (z == 100)
+                                {
+                                    Check(dot / std::sqrt(n1 * n2) > 0.9999f, "full zoom points at the eyes");
+                                    nearest = std::min(nearest, d / k); farthest = std::max(farthest, d / k);
+                                    ++zoomed;
+                                }
+                            }
+                        }
+            Check(zoomed == int(sizeof kScenes / sizeof kScenes[0]) * 2 * 44, "zoom computed for every scene, scale, race and sex");
+            printf("zoom 100: eye at %.2f to %.2f M2 units from the eyes\n", nearest, farthest);
+            const float cam[3] = { kScenes[0].camera[0], kScenes[0].camera[1], kScenes[0].camera[2] + 1.0f };
+            float eye[3], look[3];
+            Check(!ZoomView(cam, Settings(), 1, 0, 100, eye, look) && !ZoomView(kScenes[0].camera, Settings(), 99, 0, 100, eye, look)
+                  && !ZoomView(kScenes[0].camera, Settings(), 1, 2, 100, eye, look), "zoom: unknown place, race or sex: no change");
+            // through the hooks: the creation's race read, position and direction both moved, given back
+            *reinterpret_cast<uint8_t**>(0x00B6B184) = frame;
+            *reinterpret_cast<uint32_t*>(creation + 0x18) = 1;
+            *reinterpret_cast<uint32_t*>(creation + 0x1C) = 0;
+            const Scene& s = kScenes[0];
+            const float c0[3] = { s.camera[0], s.camera[1], s.camera[2] }, t0[3] = { s.target[0], s.target[1], s.target[2] };
+            SetZoom(100);
+            ZoomView(c0, CurrentSettings(), 1, 0, 100, eye, look);
+            memcpy(props[7].value, c0, 12);
+            float out[3];
+            CameraProperty(camera, 7, out);
+            Check(std::fabs(out[0] - eye[0]) < 1e-4f && std::fabs(out[2] - eye[2]) < 1e-4f, "zoom: the position property is the zoomed eye");
+            memcpy(camera + 0x3C, c0, 12); memcpy(camera + 0x64, t0, 12);
+            CameraMatrix(camera, nullptr, 0);
+            Check(std::fabs(FakeMatrix::SeenZ() - look[2]) < 1e-4f && memcmp(camera + 0x64, t0, 12) == 0, "zoom: direction for the call only");
+            SetZoom(0);
+        }
         {
             Settings st;
             ParseSetting("pieds.Human = 0.30", st);
