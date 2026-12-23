@@ -49,4 +49,9 @@ namespace foreverui
 
     int __cdecl CycleCharCustomization(void* state);
     int __cdecl GetBarberShopStyleInfo(void* state);
+    /// ForeverUI_GetCharacterRace(index), character list: the race number of character index (1 for
+    /// the first, as GetCharacterInfo), or nil. GetCharacterInfo gives the race's name and file only,
+    /// which the peoples of both factions (races 44 to 51) share: the list needs the number to give
+    /// a Horde character the Horde's sound and light (the byte GetCharacterInfo reads at +0x178).
+    int __cdecl GetCharacterRace(void* state);
 }

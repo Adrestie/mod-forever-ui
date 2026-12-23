@@ -299,7 +299,9 @@ def preview(sc, name, pos, uv, I, T, skin, arc, E, tan_v, members, of, W=640, H=
             if blend >= 2:
                 sub_img[front] = np.clip(sub_img[front] + col[front] * alpha[front] * 0.6, 0, 255)
             else:
-                keep = front & (alpha[..., 0] > 0.5)
+                # opaque materials (blend 0) ignore the texture's alpha, as the client does: the
+                # painted backdrops keep their picture under a cut-out alpha (ui_dracthyr_07..09, BC3)
+                keep = front if blend == 0 else front & (alpha[..., 0] > 0.5)
                 sub_img[keep] = col[keep]
                 region[keep] = zz[keep]
     pic = Image.fromarray(img.astype(np.uint8))

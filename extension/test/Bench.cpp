@@ -554,6 +554,21 @@ namespace
             *reinterpret_cast<uint32_t*>(0x00B6B23C) = 2;
             *reinterpret_cast<uint32_t*>(0x00AC436C) = 1;
             *reinterpret_cast<uint8_t**>(0x00B6B240) = list;
+            // ForeverUI_GetCharacterRace: the race byte GetCharacterInfo reads (+0x178), 1 for the first
+            {
+                Fakes();
+                list[0x178] = 50; list[0x198 + 0x178] = 45;
+                std::string got;
+                for (const Value& v : { Value{ 3, 1, "" }, Value{ 3, 2, "" }, Value{ 3, 3, "" }, Value{ 3, 0, "" }, Value{ 0, 0, "" }, Value{ 4, 0, "1" } })
+                {
+                    State L; L.args = { v };
+                    const int n = foreverui::GetCharacterRace(&L);
+                    got += std::to_string(n) + ":" + L.out + "| ";
+                }
+                printf("ForeverUI_GetCharacterRace 1, 2, 3, 0, nil, '1' -> %s\n", got.c_str());
+                Check(got == "1:50 | 1:45 | 1:nil | 1:nil | 1:nil | 1:nil | ", "ForeverUI_GetCharacterRace: the race of characters 1 and 2, nil beyond and without a number");
+                list[0x178] = 0; list[0x198 + 0x178] = 0;
+            }
             g_selectFacing = reinterpret_cast<SelectFacingFn>(kSelectFacing);
             auto sceneOf = [](const char* name) -> const Scene* { for (const Scene& s : kScenes) if (!strcmp(s.name, name)) return &s; return nullptr; };
             auto placed = [&](const char* label, float facing, float scale, size_t calls)

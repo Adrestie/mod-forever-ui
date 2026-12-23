@@ -163,16 +163,29 @@ local FACTION_SCENE = { Alliance = "Human", Horde = "Orc" }
 -- both factions (Pandaren, EarthenDwarf, Harronir, Dracthyr: races 44 to 51) is noted "both": its
 -- faction is the chosen race's at creation, and at the list its close race's scene, else Human
 local raceFaction = {}
-local function noteFaction(file, faction)
-	local known = raceFaction[file]
-	raceFaction[file] = (known and known ~= faction) and "both" or faction
-end
 local function hasScene(name)
 	return GlueAmbienceTracks and rawget(GlueAmbienceTracks, string.upper(name)) ~= nil
 end
 -- the scene for a name without one: its close race, else the faction of the race chosen at
--- creation (Pandaren, Dracthyr and unknown races), else Human
-local function sceneFor(name)
+-- creation or of the character chosen in the list (Pandaren, Dracthyr and unknown races), else Human
+-- (in a block: the main chunk is near Lua 5.1's 200 locals)
+local sceneFor
+do
+	-- faction of the races of both factions by race number (even Alliance, odd Horde), for the
+	-- character list: GetCharacterInfo gives their file only, which both share; the number comes from
+	-- wxl-forever-ui (ForeverUI_GetCharacterRace), without it the list keeps the close race or Human
+	local FACTION_OF_RACE = {
+		[44] = "Alliance", [45] = "Horde", [46] = "Alliance", [47] = "Horde",
+		[48] = "Alliance", [49] = "Horde", [50] = "Alliance", [51] = "Horde",
+	}
+	local function listFaction()
+		if not (ForeverUI_GetCharacterRace and CharacterSelect and CharacterSelect:IsShown()) then
+			return nil
+		end
+		local index = CharacterSelect.selectedIndex
+		return index and FACTION_OF_RACE[ForeverUI_GetCharacterRace(index) or 0]
+	end
+function sceneFor(name)
 	local key = string.upper(name or "")
 	local close = SCENE_OF[key]
 	-- at creation the scene is the selected race's
@@ -180,6 +193,8 @@ local function sceneFor(name)
 	if faction == "both" then
 		faction = nil
 	end
+	-- in the character list the selected character's own faction
+	faction = listFaction() or faction
 	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
 		local _, selected = GetFactionForRace(GetSelectedRace())
 		faction = FACTION_SCENE[selected or ""] and selected or faction
@@ -188,6 +203,7 @@ local function sceneFor(name)
 		return close
 	end
 	return FACTION_SCENE[faction or ""] or "Human"
+end
 end
 for _, t in ipairs({ GlueAmbienceTracks, CharModelFogInfo, RaceLights }) do
 	if type(t) == "table" and not getmetatable(t) then
@@ -606,8 +622,15 @@ local ORIGIN_OF = {
 	LIGHTFORGEDDRAENEI = "DRAENEI", MAGHARORC = "ORC", HIGHMOUNTAINTAUREN = "TAUREN",
 	ZANDALARITROLL = "TROLL", NIGHTBORNE = "BLOODELF", VULPERA = "GOBLIN",
 }
+-- peoples of both factions without origin (races 44 to 51): below the others, two by two in the
+-- game's order (Pandaren and Earthen, then Haranir and Dracthyr), so that the others keep the place
+-- Maitre validated with 11 races per faction (coordinator, 23/12/2026)
 -- rows of a faction's buttons: { left, right } or { center }, button numbers in game order
-local function raceRows(files, n, two)
+-- (in a block: the main chunk is near Lua 5.1's 200 locals)
+local raceRows
+do
+local LATER_PEOPLE = { PANDAREN = true, EARTHENDWARF = true, HARRONIR = true, DRACTHYR = true }
+function raceRows(files, n, two)
 	local rows = {}
 	if not two then
 		for i = 1, n do
@@ -634,15 +657,20 @@ local function raceRows(files, n, two)
 			end
 		end
 	end
+	local later = {}
 	for i = 1, n do
 		if not used[i] then
-			alone[#alone + 1] = i
+			local list = LATER_PEOPLE[files[i]] and later or alone
+			list[#list + 1] = i
 		end
 	end
-	for k = 1, #alone, 2 do
-		rows[#rows + 1] = alone[k + 1] and { alone[k], alone[k + 1] } or { alone[k] }
+	for _, list in ipairs({ alone, later }) do
+		for k = 1, #list, 2 do
+			rows[#rows + 1] = list[k + 1] and { list[k], list[k + 1] } or { list[k] }
+		end
 	end
 	return rows
+end
 end
 local function arrangeRaces(col, n, two)
 	local rows = raceRows(col.files or {}, n, two)
@@ -1097,7 +1125,9 @@ local function readRaces()
 		local client = _G["CharacterCreateRaceButton" .. n]
 		local _, faction = GetFactionForRace(n)
 		if t[i + 1] and faction then
-			noteFaction(string.upper(t[i + 1]), faction)
+			local file = string.upper(t[i + 1])
+			local known = raceFaction[file]
+			raceFaction[file] = (known and known ~= faction) and "both" or faction
 		end
 		races[n] = {
 			index = n, name = t[i], file = string.upper(t[i + 1] or ""), faction = faction,

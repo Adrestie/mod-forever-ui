@@ -197,4 +197,15 @@ namespace foreverui
         }
         return pushed;
     }
+
+    int __cdecl GetCharacterRace(void* L)
+    {
+        // GetCharacterInfo (0x4E3170): the list at [0xB6B240], [0xB6B23C] entries of 0x198 bytes
+        const double n = IsNumber(L, 1) ? ToNumber(L, 1) : 0;
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(0x00B6B23C);
+        const uint8_t* list = *reinterpret_cast<const uint8_t* const*>(0x00B6B240);
+        if (!list || !(n >= 1) || !(n <= double(count))) { PushNil(L); return 1; }
+        PushNumber(L, list[(uint32_t(n) - 1) * 0x198 + 0x178]);
+        return 1;
+    }
 }
