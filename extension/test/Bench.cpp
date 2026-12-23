@@ -258,10 +258,11 @@ namespace
     int Framing()
     {
         using namespace foreverui::framing;
+        setvbuf(stdout, nullptr, _IONBF, 0);   // a crash leaves every line before it
         const char* which = "";
         Check(OriginalsUnchanged(&which), "originals unchanged in this Wow.exe");
         // a byte changed in each function: the framing stays out
-        for (uintptr_t at : { kSetFacing + 0x2C, kCameraProperty + 0x0E, kModelTransform + 0x03, kCameraMatrix + 0x0C })
+        for (uintptr_t at : { kSetFacing + 0x2C, kCameraProperty + 0x0E, kModelTransform + 0x03, kCameraMatrix + 0x0C, kSelectFacing + 0x10 })
         {
             uint8_t* p = reinterpret_cast<uint8_t*>(at);
             const uint8_t keep = *p; *p ^= 0xFF;
@@ -414,7 +415,8 @@ namespace
                 snprintf(what, sizeof what, "%s x%g", s.name, k);
                 const std::string name = what;
                 Check(s.frozen ? s.tilt == 0 : s.descent == 0 && (s.select || s.tilt > 0), "frozen: descent only; others: tilt only");
-                Check(s.turn == 0 || s.decor, "only a creation decor turns");
+                Check(s.turn == 0 || s.decor || s.select, "only a decor turns");
+                Check(s.size == 1.0f || (s.select && s.size > 1.0f && s.size <= 1.3f), "a list decor's size: 1 to 1.3");
                 // the eye: moved, then turned around the character (computed here on its own)
                 float mv[3] = { k * s.move[0], k * s.move[1], k * s.move[2] };
                 if (s.turn != 0)
@@ -498,7 +500,62 @@ namespace
         int listed = 0;
         for (const Scene& s : kScenes) listed += s.select;
         Check(selectScenes == 2 * listed && (listed == 0 || listed == 22), "the decors of the character list (none, or 22), at both scales");
-        Check(turned == 2, "one turned decor (Alliance), at both scales");
+        int turnedScenes = 0;
+        for (const Scene& s : kScenes) turnedScenes += s.turn != 0;
+        Check(turned == 2 * turnedScenes, "every turned decor's eye turned, at both scales");
+        // the list: the selected character placed at its decor's size, turned with the eye (0x4E2E70)
+        {
+            alignas(16) static uint8_t list[0x198 * 2], object[0x40], listModel[0x10];
+            *reinterpret_cast<uint8_t**>(list + 0x198 + 0x188) = object;
+            *reinterpret_cast<uint8_t**>(object + 0x38) = listModel;
+            *reinterpret_cast<uint32_t*>(0x00B6B200) = 1;
+            *reinterpret_cast<uint32_t*>(0x00B6B23C) = 2;
+            *reinterpret_cast<uint32_t*>(0x00AC436C) = 1;
+            *reinterpret_cast<uint8_t**>(0x00B6B240) = list;
+            g_selectFacing = reinterpret_cast<SelectFacingFn>(kSelectFacing);
+            auto sceneOf = [](const char* name) -> const Scene* { for (const Scene& s : kScenes) if (!strcmp(s.name, name)) return &s; return nullptr; };
+            auto placed = [&](const char* label, float facing, float scale, size_t calls)
+            {
+
+                const bool ok = g_transforms.size() == calls && g_transforms.back().model == listModel
+                    && std::fabs(g_transforms.back().facing - facing) < 1e-5f && std::fabs(g_transforms.back().scale - scale) < 1e-5f
+                    && g_transforms[0].scale == 1.0f && *reinterpret_cast<float*>(0x00B6B204) == 0.3f;
+                snprintf(what, sizeof what, "list %s: %zu calls, facing %g scale %g", label, g_transforms.size(),
+                         g_transforms.empty() ? -1.0f : g_transforms.back().facing, g_transforms.empty() ? -1.0f : g_transforms.back().scale);
+                Check(ok, what);
+            };
+            if (const Scene* kul = sceneOf("Select_ui_kultiran"))
+            {
+                *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
+                g_transforms.clear(); SetDecor("ui_kultiran"); placed("named decor, larger", 0.3f, kul->size, 2);
+                g_transforms.clear(); SelectFacing(0.3f); placed("facing, larger", 0.3f, kul->size, 2);
+                const Scene* wor = sceneOf("Select_ui_worgen");
+                g_transforms.clear(); SetDecor("ui_worgen"); placed("turned decor", 0.3f + wor->turn, 1.0f, 2);
+                g_transforms.clear(); SetDecor("ui_human"); placed("plain decor: the original's only", 0.3f, 1.0f, 1);
+                g_transforms.clear(); SelectFacing(0.3f); placed("plain decor facing", 0.3f, 1.0f, 1);
+                *reinterpret_cast<uint8_t**>(object + 0x38) = nullptr;   // the character has no model yet
+                g_transforms.clear(); SetDecor("ui_kultiran"); SelectFacing(0.3f);
+                Check(g_transforms.empty(), "list: no model, nothing placed");
+                *reinterpret_cast<uint8_t**>(object + 0x38) = listModel;
+                Check(kul->size > 1.0f && wor->turn != 0, "Kul Tiran larger, worgen turned");
+            }
+            else Check(false, "list decors in the table");
+            SetDecor(nullptr);
+            *reinterpret_cast<uint32_t*>(0x00B6B200) = 0;
+        }
+        // the setting file's turn of a scene (degrees, -45 to 45)
+        {
+            Settings st;
+            ParseSetting("tour.DecorAlliance = 17.5", st);
+            ParseSetting("tour.DecorHorde = 60", st);
+            int a = -1, h = -1;
+            for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
+            {
+                if (!strcmp(kScenes[i].name, "DecorAlliance")) a = i;
+                if (!strcmp(kScenes[i].name, "DecorHorde")) h = i;
+            }
+            Check(std::fabs(st.TurnOf(a, 0) - 0.30543f) < 1e-4f && st.TurnOf(h, 0.0f) == 0.0f, "tour.<scene>: degrees, bounded");
+        }
         // list decors that share one camera: each gets its own framing when the interface names it
         {
             int pairs = 0;

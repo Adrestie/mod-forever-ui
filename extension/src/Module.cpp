@@ -114,6 +114,10 @@ namespace
             api->Log(WXL_LOG_ERROR, kName, "framing: the camera matrix could not be hooked, no tilt");
             return;
         }
+        if (!api->HookAttach("ForeverUI.SelectFacing", foreverui::framing::kSelectFacing,
+                             reinterpret_cast<void*>(&foreverui::framing::SelectFacing),
+                             reinterpret_cast<void**>(&foreverui::framing::g_selectFacing), WXL_HOOK_DEFAULT_PRIORITY))
+            api->Log(WXL_LOG_WARN, kName, "framing: the list facing could not be hooked, list decors at scale 1, not turned");
         g_framing = true;
         api->Log(WXL_LOG_INFO, kName, "framing ready: creation scale per race and sex, view tilted per scene, zoom");
     }

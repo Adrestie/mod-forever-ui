@@ -46,20 +46,26 @@ namespace foreverui::framing
     constexpr uintptr_t kCameraProperty  = 0x004C1290;
     constexpr uintptr_t kModelTransform  = 0x008251D0;
     constexpr uintptr_t kCameraMatrix    = 0x004BF0C0;
+    constexpr uintptr_t kSelectFacing    = 0x004E2E70;   ///< the character list's facing: places the selected model
 
-    /// The four functions are the original code.
+    /// The five functions are the original code.
     bool OriginalsUnchanged(const char** which);
 
     using SetFacingFn = void(__cdecl*)(float facing);
+    using SelectFacingFn = void(__cdecl*)(float facing);
     using CameraPropertyFn = uintptr_t(__cdecl*)(void* object, uint32_t id, float* out);
     using CameraMatrixFn = uintptr_t(__cdecl*)(void* camera, void* out, uint32_t flag);
 
     /// The next link of each hook (set by HookAttach).
     extern SetFacingFn g_setFacing;
+    extern SelectFacingFn g_selectFacing;
     extern CameraPropertyFn g_cameraProperty;
     extern CameraMatrixFn g_cameraMatrix;
 
     void __cdecl SetFacing(float facing);
+    /// The list's facing (radians; [0xB6B204]): the original places the selected character at scale 1, then
+    /// in a list decor that has them the character is placed again at its size and turned with the eye.
+    void __cdecl SelectFacing(float facing);
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out);
     uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag);
 
@@ -74,17 +80,23 @@ namespace foreverui::framing
     ///   pieds = 0.235         the feet's height on screen in every scene (0.15 to 0.45)
     ///   pieds.<Scene> = 0.235 the same for one scene (Human, Orc, Dwarf, NightElf, Scourge, Tauren,
     ///                         BloodElf, Draenei): the view tilts, the camera keeps its height
+    ///   tour.<Scene> = 0      a decor's turn (degrees, -45 to 45; DecorAlliance, DecorHorde, Select_ui_<race>):
+    ///                         the eye turns around the character, the character with it (DecorAlliance = 17.5
+    ///                         was the ledge angle of 23/12/2026)
     struct Settings
     {
-        static constexpr int kMaxRaces = 128, kMaxScenes = 16;
+        static constexpr int kMaxRaces = 128, kMaxScenes = 64;
         struct RaceSize { uint32_t race, sex; float size; };
         float size = 1.0f;
         float feet = 0;                     ///< 0: the table's
         float sceneFeet[kMaxScenes] = {};   ///< 0: none
+        float sceneTurn[kMaxScenes] = {};   ///< radians, when sceneTurnSet
+        bool sceneTurnSet[kMaxScenes] = {}; ///< tour.<scene> = degrees (-45 to 45)
         RaceSize races[kMaxRaces] = {};
         int raceCount = 0;
         float SizeOf(uint32_t race, uint32_t sex) const;
         float FeetOf(int scene, float normal) const;
+        float TurnOf(int scene, float normal) const;
     };
     void ParseSetting(const char* line, Settings& settings);
 

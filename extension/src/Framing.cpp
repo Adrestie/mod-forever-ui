@@ -29,6 +29,7 @@
 namespace foreverui::framing
 {
     SetFacingFn g_setFacing = nullptr;
+    SelectFacingFn g_selectFacing = nullptr;
     CameraPropertyFn g_cameraProperty = nullptr;
     CameraMatrixFn g_cameraMatrix = nullptr;
 
@@ -53,6 +54,15 @@ namespace foreverui::framing
             0x55, 0x8B, 0xEC, 0x8B, 0x4D, 0x08, 0x85, 0xC9, 0x75, 0x09, 0x6A, 0x57, 0xE8, 0x9F, 0x27, 0x2B,
             0x00, 0x5D, 0xC3, 0x8B, 0x45, 0x10, 0x8B, 0x55, 0x0C, 0x50, 0x52, 0xE8, 0x10, 0xFC, 0xFF, 0xFF,
             0x5D, 0xC3
+        };
+        const uint8_t kSelectFacingOriginal[] = {
+            0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x0C, 0x83, 0x3D, 0x00, 0xB2, 0xB6, 0x00, 0x00, 0x74, 0x60, 0x83,
+            0x3D, 0x3C, 0xB2, 0xB6, 0x00, 0x00, 0xD9, 0x45, 0x08, 0xD9, 0x15, 0x04, 0xB2, 0xB6, 0x00, 0x76,
+            0x4C, 0xA1, 0x6C, 0x43, 0xAC, 0x00, 0x8B, 0x0D, 0x40, 0xB2, 0xB6, 0x00, 0x69, 0xC0, 0x98, 0x01,
+            0x00, 0x00, 0x8B, 0x94, 0x08, 0x88, 0x01, 0x00, 0x00, 0x83, 0x7A, 0x38, 0x00, 0x8D, 0x84, 0x08,
+            0x88, 0x01, 0x00, 0x00, 0x74, 0x27, 0xD9, 0xEE, 0x83, 0xEC, 0x08, 0xD9, 0x55, 0xF4, 0x8D, 0x4D,
+            0xF4, 0xD9, 0x55, 0xF8, 0xD9, 0x5D, 0xFC, 0xD9, 0xE8, 0xD9, 0x5C, 0x24, 0x04, 0xD9, 0x1C, 0x24,
+            0x51, 0x8B, 0x4A, 0x38, 0xE8, 0xF7, 0x22, 0x34, 0x00, 0x8B, 0xE5, 0x5D, 0xC3
         };
         const uint8_t kTransformOriginal[] = {
             0x55, 0x8B, 0xEC, 0xD9, 0xE8, 0x56, 0x57, 0x8B, 0xF9, 0x8D, 0xB7, 0xB4, 0x00, 0x00, 0x00, 0xD9
@@ -148,6 +158,12 @@ namespace foreverui::framing
             for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]) && i < Settings::kMaxScenes; ++i)
                 if (_stricmp(scene, kScenes[i].name) == 0 && v >= 0.15f && v <= 0.45f) s.sceneFeet[i] = v;
         }
+        else if (std::sscanf(line, " tour.%31[A-Za-z_] = %f", scene, &v) == 2)
+        {
+            for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]) && i < Settings::kMaxScenes; ++i)
+                if (_stricmp(scene, kScenes[i].name) == 0 && v >= -45.0f && v <= 45.0f)
+                { s.sceneTurn[i] = v * 0.017453293f; s.sceneTurnSet[i] = true; }
+        }
         else if (std::sscanf(line, " taille = %f", &v) == 1 && v >= 0.7f && v <= 1.4f) s.size = v;
         else if (std::sscanf(line, " pieds = %f", &v) == 1 && v >= 0.15f && v <= 0.45f) s.feet = v;
     }
@@ -165,6 +181,11 @@ namespace foreverui::framing
         return feet > 0 ? feet : normal;
     }
 
+    float Settings::TurnOf(int scene, float normal) const
+    {
+        return scene >= 0 && scene < kMaxScenes && sceneTurnSet[scene] ? sceneTurn[scene] : normal;
+    }
+
     const Settings& CurrentSettings() { return g_settings; }
 
     bool OriginalsUnchanged(const char** which)
@@ -177,6 +198,8 @@ namespace foreverui::framing
         { *which = "model transform (0x8251D0)"; return false; }
         if (std::memcmp(reinterpret_cast<const void*>(kCameraMatrix), kCameraMatrixOriginal, sizeof kCameraMatrixOriginal) != 0)
         { *which = "camera matrix (0x4BF0C0)"; return false; }
+        if (std::memcmp(reinterpret_cast<const void*>(kSelectFacing), kSelectFacingOriginal, sizeof kSelectFacingOriginal) != 0)
+        { *which = "list facing (0x4E2E70)"; return false; }
         return true;
     }
 
@@ -198,6 +221,8 @@ namespace foreverui::framing
 
     namespace
     {
+        /// Scene s's turn: the setting file's (tour.<scene>), else the table's
+        float TurnAt(const Scene& s) { return g_settings.TurnOf(int(&s - kScenes), s.turn); }
         /// v turned by a around the vertical
         void Turn(float a, const float* v, float* out)
         {
@@ -210,14 +235,14 @@ namespace foreverui::framing
             float rel[3];
             for (int j = 0; j < 3; ++j) rel[j] = k * (s.camera[j] + s.move[j] - s.attach[j]);
             rel[2] -= k * s.descent;
-            float t[3]; Turn(s.turn, rel, t);
+            float t[3]; Turn(TurnAt(s), rel, t);
             for (int j = 0; j < 3; ++j) eye[j] = k * s.attach[j] + t[j];
         }
         /// Scene s's view direction at scale k (target minus camera), turned
         void SceneView(const Scene& s, float k, float* view)
         {
             const float d[3] = { k * (s.target[0] - s.camera[0]), k * (s.target[1] - s.camera[1]), k * (s.target[2] - s.camera[2]) };
-            Turn(s.turn, d, view);
+            Turn(TurnAt(s), d, view);
         }
         float g_turn = 0;   ///< the turn of the last creation scene seen (the character turns as much)
     }
@@ -231,7 +256,7 @@ namespace foreverui::framing
         const int i = Find(out, &k);
         if (i < 0) return false;
         const Scene& s = kScenes[i];
-        if (s.turn == 0)
+        if (TurnAt(s) == 0)
         {
             move[0] = k * s.move[0]; move[1] = k * s.move[1]; move[2] = k * s.move[2] - k * s.descent;
         }
@@ -245,19 +270,33 @@ namespace foreverui::framing
 
     void SetScreen(int screen) { g_screen = screen == 2 ? 2 : 1; }
 
+    namespace { void PlaceSelect(); }
+    namespace
+    {
+        /// The list's character placed again when its decor changes (the decor may be named after the
+        /// character was placed); the original's placing first, so a decor without size or turn undoes ours.
+        void PlaceAgain()
+        {
+            if (!g_selectFacing || !Read<uint32_t>(0x00B6B200)) return;
+            g_selectFacing(Read<float>(0x00B6B204));
+            PlaceSelect();
+        }
+    }
+
     void SetDecor(const char* stem)
     {
         g_hint = -1;
         if (!stem) return;
         for (int i = 0; i < kSceneCount; ++i)
             if (kScenes[i].select && !std::strncmp(kScenes[i].name, "Select_", 7) && !_stricmp(kScenes[i].name + 7, stem)) g_hint = i;
+        PlaceAgain();
     }
 
     float TurnOf(const float* position)
     {
         float k = 0;
         const int i = Find(position, &k);
-        return i < 0 ? 0 : kScenes[i].turn;
+        return i < 0 ? 0 : TurnAt(kScenes[i]);
     }
 
     bool TargetKnown(const float* position, const float* target)
@@ -403,6 +442,34 @@ namespace foreverui::framing
 
     float CurrentTurn() { return g_turn; }
 
+    namespace
+    {
+        /// The list's selected character placed at its decor's size, turned with the eye; nothing outside a
+        /// list decor that has a size or a turn (the original's placing stays).
+        void PlaceSelect()
+        {
+            if (g_hint < 0 || !kScenes[g_hint].select) return;
+            const Scene& s = kScenes[g_hint];
+            const float turn = TurnAt(s);
+            if (s.size == 1.0f && turn == 0) return;
+            if (!Read<uint32_t>(0x00B6B200) || !Read<uint32_t>(0x00B6B23C)) return;
+            const uint32_t index = Read<uint32_t>(0x00AC436C);
+            if (index >= Read<uint32_t>(0x00B6B23C)) return;
+            const uintptr_t list = Read<uintptr_t>(0x00B6B240);
+            const uintptr_t object = list ? Read<uintptr_t>(list + index * 0x198 + 0x188) : 0;
+            void* model = object ? Read<void*>(object + 0x38) : nullptr;
+            if (!model) return;
+            const float origin[3] = { 0, 0, 0 };
+            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, Read<float>(0x00B6B204) + turn, s.size);
+        }
+    }
+
+    void __cdecl SelectFacing(float facing)
+    {
+        g_selectFacing(facing);
+        PlaceSelect();
+    }
+
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out)
     {
         const uintptr_t result = g_cameraProperty(object, id, out);
@@ -449,19 +516,9 @@ namespace foreverui::framing
         float* position = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x3C);
         float* target = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x64);
         SetScreen(frame);
-        if (frame == 2)
-        {
-            const float tilt = TiltOf(position, target, g_settings);
-            if (tilt == 0) return g_cameraMatrix(camera, out, flag);
-            const float keep = target[2];
-            target[2] = keep - tilt;      // for this call only
-            const uintptr_t result = g_cameraMatrix(camera, out, flag);
-            target[2] = keep;
-            return result;
-        }
         float eye[3], look[3];
         uint32_t race, sex;
-        if (g_zoom > 0 && TargetKnown(position, target) && CreationRaceSex(&race, &sex)
+        if (frame == 1 && g_zoom > 0 && TargetKnown(position, target) && CreationRaceSex(&race, &sex)
             && ZoomView(position, g_settings, race, sex, g_zoom, eye, look))
         {
             const float keep[3] = { target[0], target[1], target[2] };
@@ -470,13 +527,13 @@ namespace foreverui::framing
             target[0] = keep[0]; target[1] = keep[1]; target[2] = keep[2];
             return result;
         }
-        if (!CreationRaceSex(&race, &sex)) race = sex = 0;
+        if (frame == 2 || !CreationRaceSex(&race, &sex)) race = sex = 0;   // the list: the scene's own tilt
         const float tilt = TiltOf(position, target, g_settings, race, sex);
         float turned[3] = { target[0], target[1], target[2] };
         bool turns = false;
         float k = 0;
         const int i = TargetKnown(position, target) ? Find(position, &k) : -1;
-        if (i >= 0 && kScenes[i].turn != 0)
+        if (i >= 0 && TurnAt(kScenes[i]) != 0)
         {
             float view[3]; SceneView(kScenes[i], k, view);
             for (int j = 0; j < 3; ++j) turned[j] = position[j] + view[j];

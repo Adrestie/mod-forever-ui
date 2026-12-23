@@ -150,10 +150,9 @@ def build(data):
 # and the race of each faction whose validated size the decor's distance is set on, at scale 1
 DECORS = {'Alliance': ('ui_alliance', 1), 'Horde': ('ui_horde', 2)}
 # the eye turned around the character (degrees, counterclockwise from above), the character turned
-# with it: in ui_alliance a stone ledge 1.6 m in front hides the feet; 17.5 deg is the smallest turn
-# that shows every Alliance race (feet, 5, 50 and 95 % of its height) with 2 deg to spare either side
-# (decors/check_framing.py checks it)
-TURN = {'Alliance': 17.5, 'Horde': 0.0}
+# with it. None today: in ui_alliance the stone ledge seemed to hide the feet, but it is a blended layer
+# (decors/check_framing.py counts only what hides what is behind it)
+TURN = {'Alliance': 0.0, 'Horde': 0.0}
 FACTION = dict(Human='Alliance', Dwarf='Alliance', NightElf='Alliance', Draenei='Alliance',
                Orc='Horde', Scourge='Horde', Tauren='Horde', BloodElf='Horde')
 FOLDER = 'Interface\\Glues\\Models\\ForeverUI\\ForeverUI_%s\\ForeverUI_%s.m2'
@@ -290,10 +289,26 @@ SELECT = dict(ui_human=('Human', 'Human'), ui_orc=('Orc', 'Orc'), ui_dwarf=('Dwa
               ui_mechagnome=('Mechagnome', 'Dwarf'))
 
 
-# the list decors are off until their placement is checked (coordinator, 23/12/2026 04:27): the list
-# keeps its scenes; old scenes share cameras with list decors (BloodElf, Scourge, Tauren), so none is in
-# the table while this is False
-SELECT_ON = False
+# the list decors (checked 23/12/2026: decors/check_framing.py, coordinator's choices); while False the list
+# keeps its scenes, and none is in the table (old scenes share cameras with list decors: BloodElf, Scourge,
+# Tauren)
+SELECT_ON = True
+
+
+# list decors whose full advance shows the decor's edge (decors/check_framing.py): the eye moves at most
+# this far (M2 units along its line, the sign of the full advance), feet kept in place, the character smaller
+# or larger than today
+SELECT_ADVANCE = dict(ui_darkirondwarf=-0.47, ui_highmountaintauren=0.0, ui_goblin=-0.04, ui_kultiran=3.91,
+                      ui_mechagnome=4.75, ui_zandalari=5.17)
+# the character larger at that screen (the extension scales it, 0x4E2E70), to make up for a short advance:
+# at most 1.3 (coordinator, 23/12/2026); Kul Tiran stays at about 61 % of today's size
+SELECT_SIZE = dict(ui_kultiran=1.3, ui_zandalari=1.3, ui_mechagnome=1.3)
+# the eye turned around the character, and the character as much (degrees): the worgen's feet are behind a
+# rock in its decor, Midnight's camera included
+SELECT_TURN = dict(ui_worgen=-16.0)
+# feet higher on screen than today, the head where it is: the view raised less, the decor's empty top not
+# shown (the character at 94 % of today's size)
+SELECT_FEET = dict(ui_lightforgeddraenei=0.162)
 
 
 def select_decors(c, scenes, rows):
@@ -309,23 +324,28 @@ def select_decors(c, scenes, rows):
         mid = (A[0], A[1], A[2] + r['sommet'] / 2)
         u = (mid[0] - P[0], mid[1] - P[1]); n = math.hypot(*u); u = (u[0] / n, u[1] / n)
 
+        size = SELECT_SIZE.get(stem, 1.0); feet = SELECT_FEET.get(stem, want[0])
+
         def view(a):
             E = (P[0] + a * u[0], P[1] + a * u[1], P[2]); Tn = (T[0] + a * u[0], T[1] + a * u[1], T[2])
-            t = lower_for_feet_at(fov, E, Tn, (A[0], A[1], A[2] + r['pieds']), want[0])
+            t = lower_for_feet_at(fov, E, Tn, (A[0], A[1], A[2] + r['pieds'] * size), feet)
             V = (Tn[0], Tn[1], Tn[2] - t)
-            return E, V, t, [screen(fov, E, V, (A[0], A[1], A[2] + r[h])) for h in ('pieds', 'sommet')]
+            return E, V, t, [screen(fov, E, V, (A[0], A[1], A[2] + r[h] * size)) for h in ('pieds', 'sommet')]
 
         lo, hi = -n, n - 0.8
         for _ in range(60):
             a = (lo + hi) / 2
-            if view(a)[3][1] - view(a)[3][0] < want[1] - want[0]: lo = a
+            if view(a)[3][1] - view(a)[3][0] < want[1] - feet: lo = a
             else: hi = a
         a = (lo + hi) / 2
+        cap = SELECT_ADVANCE.get(stem)
+        if cap is not None and abs(a) > abs(cap): a = cap
         E, V, t, got = view(a)
         out['Select_' + stem] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t, v=(fov, E, V, A), per=2 * math.dist(E, V) * math.tan(VF * fov / 2),
                                      feet=got[0], tilt=pitch(P, T) - pitch(E, V), frozen=False, move=(a * u[0], a * u[1], 0.0),
                                      distance=(math.dist(P, mid), math.dist(E, mid)), m2=m, decor=False, select=True,
-                                     want=want, got=got, race=nom, old=old)
+                                     want=want, got=got, race=nom, old=old, capped=cap is not None, size=size,
+                                     turn=math.radians(SELECT_TURN.get(stem, 0.0)), lowered=stem in SELECT_FEET)
     return out
 
 
@@ -359,15 +379,15 @@ def main():
            '    /// A scene, known by its camera\'s place (camera 0 of UI_<scene>.m2): the common descent of camera and',
            '    /// target, descent: the camera lowered (frozen scenes only); tilt: the target lowered, the camera kept; perScreen: target descent for one screen height; feet: their height on screen; frozen: validated by Maitre, no tilt ever.',
            '    /// All in the M2\'s units: the game hands them back scaled with the scene (0.41 on 23/12/2026).',
-           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; float move[3]; bool decor; bool select; float turn; };',
+           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; float move[3]; bool decor; bool select; float turn; float size; };',
            '    /// attach: where the character stands (attachment 0); tanHalf: tangent of half the vertical view angle (VF x the M2\'s).',
            '    /// move: the eye moved forward, level (the decors of the modern game, Decor<faction>: their camera is far); decor: each race\'s own tilt (Race::tilt) instead of the scene\'s.',
            '    constexpr Scene kScenes[] = {']
     for s, v in sorted(scenes.items()):
         mv = v.get('move', (0.0, 0.0, 0.0))
-        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s, { %.6ff, %.6ff, %.6ff }, %.5ff, { %.6ff, %.6ff, %.6ff }, %s, %s, %.6ff },  // tilt %.1f deg%s' % (
+        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s, { %.6ff, %.6ff, %.6ff }, %.5ff, { %.6ff, %.6ff, %.6ff }, %s, %s, %.6ff, %.3ff },  // tilt %.1f deg%s' % (
             s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', *v['A'], math.tan(VF * v['fov'] / 2),
-            *mv, 'true' if v.get('decor') else 'false', 'true' if v.get('select') else 'false', v.get('turn', 0.0), v['tilt'],
+            *mv, 'true' if v.get('decor') else 'false', 'true' if v.get('select') else 'false', v.get('turn', 0.0), v.get('size', 1.0), v['tilt'],
             ', eye %.2f -> %.2f from the body' % v['distance'] if 'distance' in v else ''))
     out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen (in its faction\'s decor), male then female; for the zoom, at scale 1:',
             '    /// aim, the height of the eyes above the feet; view, the height seen at full zoom (head and shoulders),',
@@ -396,7 +416,8 @@ def main():
     for s, v in sorted(extra.items()):
         print('%s : oeil avance de %.2f (%.2f -> %.2f du milieu du corps)' % (s, math.hypot(*v['move'][:2]), *v['distance']))
     for s_, v in sorted(selects.items()):
-        worst = max(worst, abs(v['got'][0] - v['want'][0]), abs(v['got'][1] - v['want'][1]))
+        worst = max(worst, 0 if v['lowered'] else abs(v['got'][0] - v['want'][0]),
+                    0 if v['capped'] or v['lowered'] else abs(v['got'][1] - v['want'][1]))
         print('%-32s %-18s (comme %-8s) oeil %.2f -> %.2f, pieds %.3f sommet %.3f (aujourd\'hui %.3f %.3f)' % (
             s_, v['race'], v['old'], *v['distance'], *v['got'], *v['want']))
     if worst > 0.005: sys.exit('ecart de cadrage %.4f > 0.005' % worst)

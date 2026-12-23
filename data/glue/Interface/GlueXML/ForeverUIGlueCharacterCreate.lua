@@ -194,8 +194,8 @@ end
 -- (SelectScreenFileDataID). The tables keep the race's sound, fog and lights.
 local DECORS = "Interface\\Glues\\Models\\ForeverUI\\"
 local CREATE_DECOR = { Alliance = "ui_alliance", Horde = "ui_horde", PANDAREN = "ui_pandarencharacterselect" }
--- the list's decors are off until their placement is checked (23/12/2026): the list keeps its scenes
-local SELECT_DECOR_ON = false
+-- the list's decors (checked 23/12/2026); false: the list keeps its scenes
+local SELECT_DECOR_ON = true
 local SELECT_DECOR = SELECT_DECOR_ON and {
 	HUMAN = "ui_human", ORC = "ui_orc", DWARF = "ui_dwarf", NIGHTELF = "ui_nightelf", SCOURGE = "ui_scourge",
 	TAUREN = "ui_tauren", GNOME = "ui_gnome", TROLL = "ui_troll", GOBLIN = "ui_goblin", BLOODELF = "ui_bloodelf",

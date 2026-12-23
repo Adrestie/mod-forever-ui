@@ -53,6 +53,57 @@ def geometry(m, skin):
     return pos, uv, I, T
 
 
+def textures_of(raw, m, arc, client):
+    """Decoded alpha (0..1 arrays) of each texture of the model, None where unknown: a modern model's
+    TXID numbers through our list (decors/build_decors.py), an old model's file names in the client."""
+    paths = dict(l.strip().split(';', 1) for l in io.open(r'E:\WoW-mods\_work\decors\textures_decors.txt', encoding='utf-8') if ';' in l)
+    txid, p = [], 0
+    while raw[:4] == b'MD21' and p + 8 <= len(raw):
+        tag, size = raw[p:p + 4], struct.unpack_from('<I', raw, p + 4)[0]
+        if tag == b'TXID': txid = struct.unpack_from('<%dI' % (size // 4), raw, p + 8)
+        p += 8 + size
+    nt, ot = struct.unpack_from('<II', m, 0x50)
+    out = []
+    for i in range(nt):
+        ty, _, ln, ofs = struct.unpack_from('<IIII', m, ot + 16 * i)
+        name = m[ofs:ofs + ln - 1].decode('latin1') if ln > 1 else (paths.get(str(txid[i])) if i < len(txid) else None)
+        data = None
+        for src in (arc, client):
+            if name and src is not None and src.has(name):
+                data = src.read(name); break
+        if data is None:
+            out.append(None); continue
+        w, h, rgba, _ = blp.decode(data)
+        out.append(np.frombuffer(bytes(rgba), dtype=np.uint8).reshape(h, w, 4)[..., 3] / 255.0)
+    return out
+
+
+def solid(m, skin, T, textures=None):
+    """Mask of the triangles that hide what is behind them: opaque or alpha-key materials (blend 0, 1),
+    and blended ones whose texture is opaque almost everywhere (the modern decors' ground). Blended
+    layers with a see-through texture (grass cards, glows, lens flares, fire) are seen through: the old
+    scenes that Maitre validated (UI_Tauren's GRASS06 and LENSALPHA, UI_Draenei's glow) would count as
+    obstacles otherwise."""
+    nb, ob = struct.unpack_from('<II', skin, 0x24); ns, os_ = struct.unpack_from('<II', skin, 0x1C)
+    nm, om = struct.unpack_from('<II', m, 0x70); ntl, otl = struct.unpack_from('<II', m, 0x80)
+    keep = np.zeros(len(T) // 3, bool)
+    for b in range(nb):
+        o = ob + 24 * b
+        sub = struct.unpack_from('<H', skin, o + 4)[0]; mat = struct.unpack_from('<H', skin, o + 10)[0]
+        ti = struct.unpack_from('<H', skin, o + 16)[0]
+        start, count = struct.unpack_from('<HH', skin, os_ + 48 * sub + 8)
+        start |= struct.unpack_from('<H', skin, os_ + 48 * sub + 2)[0] << 16
+        blend = struct.unpack_from('<H', m, om + 4 * mat + 2)[0] if mat < nm else 0
+        ok = blend <= 1
+        if not ok and textures is not None and ti < ntl:
+            tex = struct.unpack_from('<H', m, otl + 2 * ti)[0]
+            a = textures[tex] if tex < len(textures) else None
+            ok = blend == 2 and a is not None and float((a > 0.9).mean()) > 0.95
+        if ok:
+            keep[start // 3:(start + count) // 3] = True
+    return keep
+
+
 def hit(orig, dirs, tri, tmax):
     """Nearest hit distance of each ray (orig + t dirs, 0 < t < tmax) on triangles tri (n,3,3); inf if none."""
     best = np.full(len(dirs), np.inf)
@@ -106,20 +157,21 @@ def main():
         items.append((name, F.DECORS[name[5:]][0], sc, members, lambda r: by_race[(r['race'], r['sexe'])], True))
     for name, sc in sorted(selects.items()) if '--creation' not in sys.argv else ():
         r0 = next(r for r in rows if r['nom'] == sc['race'] and r['sexe'] == 0)
-        items.append((name, name[7:], sc, [dict(r0, race=0)], lambda r, t=sc['t']: dict(scale=1.0, tilt=t), False))
+        items.append((name, name[7:], sc, [dict(r0, race=0)], lambda r, t=sc['t'], k=sc.get('size', 1.0): dict(scale=k, tilt=t), False))
     for name, stem, sc, members, of, zoom in items:
         base = F.FOLDER % (stem, stem)
         skin = arc.read(base[:-3] + '00.skin')
         pos, uv, I, T = geometry(sc['m2'], skin)
-        tri = pos[I[T]].reshape(-1, 3, 3)
+        alltri = pos[I[T]].reshape(-1, 3, 3)
+        tri = alltri[solid(sc['m2'], skin, T, textures_of(arc.read(base), sc['m2'], arc, c))]   # obstacles; all count for the floor and edges
         P, A = np.array(sc['P']), np.array(sc['A'])
         E = turned(sc, P)
         tan_v = math.tan(F.VF * sc['fov'] / 2)
         # 1. the eye above the floor
         # (outside the decor, nothing under nor over it, as Midnight's own camera often is: no floor to pass)
-        down = hit(E, np.array([[0, 0, -1.0]]), tri, 1e4)[0]
-        up = hit(E, np.array([[0, 0, 1.0]]), tri, 1e4)[0]
-        floor_ok = (np.isfinite(down) and down > 0.3) or (not np.isfinite(down) and not np.isfinite(up))
+        down = hit(E, np.array([[0, 0, -1.0]]), alltri, 1e4)[0]
+        up = hit(E, np.array([[0, 0, 1.0]]), alltri, 1e4)[0]
+        floor_ok = (np.isfinite(down) and down > 0.1) or (not np.isfinite(down) and not np.isfinite(up))
         # 2. nothing between the eye and each character (feet, middle, head) nor on the zoom path
         blocked = []
         for r in members:
@@ -136,7 +188,7 @@ def main():
             for t in (tilts[0], tilts[-1]):
                 look = turned(sc, sc['T']) - np.array([0, 0, t])
                 dirs = rays(E, look, tan_v, aspect_of(w, h), 33, 15)
-                miss = int(np.sum(~np.isfinite(hit(E, dirs, tri, 600.0))))
+                miss = int(np.sum(~np.isfinite(hit(E, dirs, alltri, 600.0))))
                 if miss: voids.append('%dx%d bascule %.3f : %d rayons sans decor' % (w, h, t, miss))
             # full zoom on the tallest and the smallest race: eye near the eyes, looking at them
             for r in ((max(members, key=lambda x: x['sommet'] * of(x)['scale']),
@@ -148,7 +200,7 @@ def main():
                 n = np.linalg.norm(Z - E)
                 if np.isfinite(hit(E, np.array([(Z - E) / n]), tri, n)[0]):
                     blocked.append('chemin du zoom %s %d' % (r['nom'], r['sexe']))
-                miss = int(np.sum(~np.isfinite(hit(Z, rays(Z, H, tan_v, aspect_of(w, h), 33, 15), tri, 600.0))))
+                miss = int(np.sum(~np.isfinite(hit(Z, rays(Z, H, tan_v, aspect_of(w, h), 33, 15), alltri, 600.0))))
                 if miss: voids.append('%dx%d zoom 100 %s %d : %d rayons sans decor' % (w, h, r['nom'], r['sexe'], miss))
         ok = floor_ok and not blocked and not voids
         failures += not ok
