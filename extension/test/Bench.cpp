@@ -242,6 +242,14 @@ namespace
         { g_transforms.push_back({ model, { position[0], position[1], position[2] }, facing, scale }); }
     };
     int g_fail = 0, g_pass = 0;
+    /// Whether two cameras lie on one line from the origin (the game hands one back scaled)
+    bool ScaleOf3(const float* a, const float* b)
+    {
+        const float bb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+        const float k = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / bb;
+        const float dx = a[0] - k * b[0], dy = a[1] - k * b[1], dz = a[2] - k * b[2];
+        return k > 0.01f && std::sqrt(dx * dx + dy * dy + dz * dz) <= 0.001f * k * std::sqrt(bb) + 0.001f;
+    }
     void Check(bool ok, const char* what)
     {
         if (ok) ++g_pass; else { ++g_fail; printf("FAIL %s\n", what); }
@@ -301,7 +309,7 @@ namespace
         static_assert(offsetof(Property, type) == 0x0C && offsetof(Property, value) == 0x1C);
         static Property props[10];
         static void* table[10];
-        alignas(16) static uint8_t camera[0x200], other[0x200], frame[0x400];
+        alignas(16) static uint8_t camera[0x200], other[0x200], frame[0x400], selframe[0x400];
         for (int i = 0; i < 10; ++i) { props[i] = {}; props[i].type = 3; table[i] = &props[i]; }
         for (uint8_t* c : { camera, other })
         {
@@ -309,17 +317,30 @@ namespace
             *reinterpret_cast<void***>(c + 0x10) = table;
         }
         *reinterpret_cast<uint8_t**>(frame + 0x2A4) = camera;
-        auto viewCase = [&](const char* label, void* object, uint32_t id, const float* value, float want, bool frameSet)
+        *reinterpret_cast<uint8_t**>(selframe + 0x2A4) = camera;
+        // which frame holds the camera: the creation's (0xB6B184) or the character list's (0xB6B1FC)
+        bool onSelect = false;
+        auto setFrames = [&](bool frameSet)
         {
-            *reinterpret_cast<uint8_t**>(0x00B6B184) = frameSet ? frame : nullptr;
+            *reinterpret_cast<uint8_t**>(0x00B6B184) = frameSet && !onSelect ? frame : nullptr;
+            *reinterpret_cast<uint8_t**>(0x00B6B1FC) = frameSet && onSelect ? selframe : nullptr;
+        };
+        auto viewCase = [&](const char* label, void* object, uint32_t id, const float* value, float want, bool frameSet,
+                            const float* move = nullptr)
+        {
+            const float none[3] = { 0, 0, 0 };
+            const float* mv = move ? move : none;
+            setFrames(frameSet);
             memcpy(props[id].value, value, sizeof props[id].value);
             float out[3] = { -1, -1, -1 };
             const uintptr_t expect = reinterpret_cast<CameraPropertyFn>(kCameraProperty)(object, id, out);
             float plain[3]; memcpy(plain, out, sizeof plain);
             out[0] = out[1] = out[2] = -1;
             const uintptr_t got = CameraProperty(object, id, out);
-            const bool ok = got == expect && out[0] == plain[0] && out[1] == plain[1] && std::fabs(out[2] - (plain[2] - want)) < 1e-5f;
-            snprintf(what, sizeof what, "%s id %u: z %g -> %g, want -%g", label, id, plain[2], out[2], want);
+            const bool ok = got == expect && std::fabs(out[0] - (plain[0] + mv[0])) < 1e-5f && std::fabs(out[1] - (plain[1] + mv[1])) < 1e-5f
+                && std::fabs(out[2] - (plain[2] - want + mv[2])) < 1e-5f;
+            snprintf(what, sizeof what, "%s id %u: z %g -> %g, want -%g (x %g -> %g + %g, y %g -> %g + %g)", label, id, plain[2], out[2], want,
+                     plain[0], out[0], mv[0], plain[1], out[1], mv[1]);
             Check(ok, what);
             printf("view %-30s id %u z %.4f -> %.4f\n", label, id, plain[2], out[2]);
         };
@@ -339,7 +360,7 @@ namespace
         g_cameraMatrix = &FakeMatrix::Call;
         auto matrixCase = [&](const char* label, uint8_t* cam, const float* pos, const float* tgt, float want, bool frameSet)
         {
-            *reinterpret_cast<uint8_t**>(0x00B6B184) = frameSet ? frame : nullptr;
+            setFrames(frameSet);
             memcpy(cam + 0x3C, pos, 12); memcpy(cam + 0x64, tgt, 12);
             FakeMatrix::Calls() = 0;
             const uintptr_t got = CameraMatrix(cam, nullptr, 0);
@@ -361,45 +382,142 @@ namespace
             snprintf(what, sizeof what, "frozen scene %s keeps b4f2d02's descent %g", f.name, f.descent);
             Check(found, what);
         }
-        struct FrozenRace { uint32_t id; float scale[2]; };
-        for (const FrozenRace& f : { FrozenRace{ 3, { 1.2424f, 1.2599f } }, { 7, { 1.4007f, 1.2414f } }, { 25, { 1.2424f, 1.2264f } },
-                                     { 26, { 1.4030f, 1.3608f } }, { 10, { 0.8154f, 0.8823f } }, { 27, { 0.7263f, 0.7823f } } })
-        {
-            bool same = false;
-            for (const Race& r : kRaces)
-                if (r.id == f.id) same = r.scale[0] == f.scale[0] && r.scale[1] == f.scale[1];
-            snprintf(what, sizeof what, "frozen race %u keeps b4f2d02's scales", f.id);
-            Check(same, what);
-        }
+        // the races Maitre validated keep their place and size in the decors of the modern game: their scale
+        // changed with the camera; framing_table.py refuses a table whose feet or top move by more than 0.005
+        const Race* humanRace = nullptr;
+        for (const Race& r : kRaces) if (r.id == 1) humanRace = &r;
+        *reinterpret_cast<uint32_t*>(creation + 0x18) = 1;   // the scene loop below runs as a human man
+        *reinterpret_cast<uint32_t*>(creation + 0x1C) = 0;
+        int decorScenes = 0, selectScenes = 0, turned = 0;
         for (const Scene& s : kScenes)
             for (float k : { 1.0f, 0.4104f })   // the game hands the camera back scaled with the scene
-            {
+              for (bool sel : { false, true })
+              {
+                onSelect = sel;
+                SetDecor(s.select ? s.name + 7 : nullptr);   // what the interface names when it shows the decor
+                bool shared = false;   // a scene of the other screen with this camera (ui_goblin and ui_horde)
+                for (const Scene& o : kScenes)
+                    if (o.select != s.select && ScaleOf3(o.camera, s.camera)) shared = true;
+                if (sel != s.select && shared) continue;
+                if (sel != s.select)
+                {
+                    // a scene of the other screen: nothing changes on this one
+                    const float cam[3] = { k * s.camera[0], k * s.camera[1], k * s.camera[2] };
+                    const float tgt[3] = { k * s.target[0], k * s.target[1], k * s.target[2] };
+                    viewCase(sel ? "creation scene on the list" : "list scene on the creation", camera, 7, cam, 0, true);
+                    matrixCase(sel ? "creation scene on the list" : "list scene on the creation", camera, cam, tgt, 0, true);
+                    continue;
+                }
+                if (s.select) ++selectScenes;
                 const float cam[3] = { k * s.camera[0], k * s.camera[1], k * s.camera[2] };
                 const float tgt[3] = { k * s.target[0], k * s.target[1], k * s.target[2] };
                 snprintf(what, sizeof what, "%s x%g", s.name, k);
                 const std::string name = what;
-                Check(s.frozen ? s.tilt == 0 : s.descent == 0 && s.tilt > 0, "frozen: descent only; others: tilt only");
-                viewCase(name.c_str(), camera, 7, cam, k * s.descent, true);
+                Check(s.frozen ? s.tilt == 0 : s.descent == 0 && (s.select || s.tilt > 0), "frozen: descent only; others: tilt only");
+                Check(s.turn == 0 || s.decor, "only a creation decor turns");
+                // the eye: moved, then turned around the character (computed here on its own)
+                float mv[3] = { k * s.move[0], k * s.move[1], k * s.move[2] };
+                if (s.turn != 0)
+                {
+                    const float rel[3] = { cam[0] + mv[0] - k * s.attach[0], cam[1] + mv[1] - k * s.attach[1] };
+                    const float c = std::cos(s.turn), sn = std::sin(s.turn);
+                    mv[0] = k * s.attach[0] + c * rel[0] - sn * rel[1] - cam[0];
+                    mv[1] = k * s.attach[1] + sn * rel[0] + c * rel[1] - cam[1];
+                    ++turned;
+                }
+                viewCase(name.c_str(), camera, 7, cam, k * s.descent, true, mv);
+                if (s.turn != 0 && !sel)
+                {
+                    // the character turns with the eye: facing + turn, back to the facing on another scene
+                    *reinterpret_cast<uint8_t**>(creation + 0x38) = model;
+                    g_transforms.clear(); SetFacing(0.5f);
+                    snprintf(what, sizeof what, "turned decor: the character turns as much (%zu calls, facing %g)", g_transforms.size(),
+                             g_transforms.empty() ? -1.0f : g_transforms.back().facing);
+                    Check(g_transforms.size() == 2 && std::fabs(g_transforms[1].facing - (0.5f + s.turn)) < 1e-6f, what);
+                    // the view direction turned too, its height and tilt kept
+                    memcpy(camera + 0x3C, cam, 12); memcpy(camera + 0x64, tgt, 12);
+                    struct Seen { static uintptr_t __cdecl Call(void* c, void*, uint32_t)
+                    { memcpy(Dir(), static_cast<uint8_t*>(c) + 0x64, 12); for (int j = 0; j < 3; ++j) Dir()[j] -= reinterpret_cast<float*>(static_cast<uint8_t*>(c) + 0x3C)[j]; return 0x1234; }
+                      static float* Dir() { static float d[3]; return d; } };
+                    g_cameraMatrix = &Seen::Call;
+                    CameraMatrix(camera, nullptr, 0);
+                    const float d0[2] = { tgt[0] - cam[0], tgt[1] - cam[1] };
+                    const float c = std::cos(s.turn), sn = std::sin(s.turn);
+                    Check(std::fabs(Seen::Dir()[0] - (c * d0[0] - sn * d0[1])) < 1e-4f && std::fabs(Seen::Dir()[1] - (sn * d0[0] + c * d0[1])) < 1e-4f
+                          && memcmp(camera + 0x64, tgt, 12) == 0, "turned decor: the view turns for the call only");
+                    g_cameraMatrix = &FakeMatrix::Call;
+                }
+                if (s.decor)
+                {
+                    ++decorScenes;
+                    Check(s.move[0] != 0 || s.move[1] != 0, "decor scene: the eye moves forward");
+                    Check(s.move[2] == 0, "decor scene: the eye keeps its height");
+                }
                 viewCase((name + " target").c_str(), camera, 8, tgt, 0, true);   // the copy of the target is never used
                 viewCase("other camera", other, 7, cam, 0, true);
-                viewCase("no creation frame", camera, 7, cam, 0, false);
+                viewCase("no frame", camera, 7, cam, 0, false);
                 viewCase("property 9", camera, 9, cam, 0, true);
                 viewCase("target as position", camera, 7, tgt, 0, true);
                 const float moved[3] = { cam[0], cam[1], cam[2] + 1.0f };   // off the line of the scene's camera
                 viewCase("unknown place", camera, 7, moved, 0, true);
-                matrixCase(name.c_str(), camera, cam, tgt, s.frozen ? 0 : k * s.tilt, true);
+                matrixCase(name.c_str(), camera, cam, tgt, s.frozen ? 0 : k * (s.decor ? humanRace->tilt[0] : s.tilt), true);
+                if (s.select)
+                {
+                    // the list: no creation, no race: the scene's own tilt whatever the creation holds
+                    *reinterpret_cast<uint8_t**>(0x00B6B1A0) = nullptr;
+                    matrixCase((name + " no creation").c_str(), camera, cam, tgt, k * s.tilt, true);
+                    *reinterpret_cast<uint8_t**>(0x00B6B1A0) = creation;
+                    Check(s.move[2] == 0 && (s.move[0] != 0 || s.move[1] != 0) || s.move[0] == 0 && s.move[1] == 0,
+                          "list decor: the eye keeps its height");
+                }
+                if (s.decor)
+                    for (const Race& r : kRaces)
+                        for (uint32_t sex : { 0u, 1u })
+                        {
+                            *reinterpret_cast<uint32_t*>(creation + 0x18) = r.id;
+                            *reinterpret_cast<uint32_t*>(creation + 0x1C) = sex;
+                            matrixCase((name + " race").c_str(), camera, cam, tgt, k * r.tilt[sex], true);
+                            Check(r.tilt[sex] > 0, "decor: every race tilts the view down");
+                        }
+                *reinterpret_cast<uint32_t*>(creation + 0x18) = 1;
+                *reinterpret_cast<uint32_t*>(creation + 0x1C) = 0;
                 matrixCase("matrix other camera", other, cam, tgt, 0, true);
-                matrixCase("matrix no creation frame", camera, cam, tgt, 0, false);
+                matrixCase("matrix no frame", camera, cam, tgt, 0, false);
                 const float half[3] = { tgt[0] * 0.5f, tgt[1] * 0.5f, tgt[2] * 0.5f };   // target at another scale
                 matrixCase("matrix mixed scales", camera, cam, half, 0, true);
                 matrixCase("matrix unknown place", camera, moved, tgt, 0, true);
                 matrixCase("matrix position as target", camera, cam, cam, 0, true);
                 // feet setting: the tilt follows, by perScreen per screen height; nothing on frozen scenes
                 Settings st; st.feet = s.feet + 0.05f;
-                const float want = s.frozen ? 0 : k * (s.tilt + 0.05f * s.perScreen);
-                Check(std::fabs(TiltOf(cam, tgt, st) - want) < 1e-4f && DescentOf(7, cam, st) == k * s.descent,
+                const float want = s.frozen ? 0 : k * ((s.decor ? humanRace->tilt[0] : s.tilt) + 0.05f * s.perScreen);
+                Check(std::fabs(TiltOf(cam, tgt, st, 1, 0) - want) < 1e-4f && DescentOf(7, cam, st) == k * s.descent,
                       "feet setting moves the tilt only, never a frozen scene");
-            }
+              }
+        onSelect = false;
+        Check(decorScenes == 4, "two decor scenes (Alliance, Horde), at both scales");
+        Check(selectScenes == 44, "22 decors of the character list, at both scales");
+        Check(turned == 2, "one turned decor (Alliance), at both scales");
+        // list decors that share one camera: each gets its own framing when the interface names it
+        {
+            int pairs = 0;
+            for (const Scene& a : kScenes)
+                for (const Scene& b : kScenes)
+                    if (&a < &b && a.select && b.select && ScaleOf3(a.camera, b.camera))
+                    {
+                        onSelect = true;
+                        const float cam[3] = { a.camera[0], a.camera[1], a.camera[2] };
+                        const float tgt[3] = { a.target[0], a.target[1], a.target[2] };
+                        SetDecor(a.name + 7);
+                        matrixCase((std::string(a.name) + " named").c_str(), camera, cam, tgt, a.tilt, true);
+                        SetDecor(b.name + 7);
+                        matrixCase((std::string(b.name) + " named").c_str(), camera, cam, tgt, b.tilt, true);
+                        ++pairs;
+                    }
+            Check(pairs == 4, "four pairs of list decors share a camera");
+            SetDecor(nullptr);
+            onSelect = false;
+            SetScreen(1);
+        }
         // the zoom: 0 changes nothing (all the cases above ran at 0); at 100 the eye nears the
         // character's eyes but never closer than kNearest, and the view points at them
         {
@@ -408,7 +526,10 @@ namespace
             SetZoom(-5); Check(Zoom() == 0, "zoom bounded to 0");
             int zoomed = 0;
             float nearest = 1e9f, farthest = 0;
+            int creationScenes = 0;
+            for (const Scene& s : kScenes) creationScenes += !s.select;
             for (const Scene& s : kScenes)
+                if (!s.select)
                 for (float k : { 1.0f, 0.4104f })
                     for (const Race& r : kRaces)
                         for (uint32_t sex : { 0u, 1u })
@@ -442,7 +563,7 @@ namespace
                                 }
                             }
                         }
-            Check(zoomed == int(sizeof kScenes / sizeof kScenes[0]) * 2 * 44, "zoom computed for every scene, scale, race and sex");
+            Check(zoomed == creationScenes * 2 * 44, "zoom computed for every creation scene, scale, race and sex");
             printf("zoom 100: eye at %.2f to %.2f M2 units from the eyes\n", nearest, farthest);
             const float cam[3] = { kScenes[0].camera[0], kScenes[0].camera[1], kScenes[0].camera[2] + 1.0f };
             float eye[3], look[3];

@@ -1,0 +1,6 @@
+{
+  "note": "Decors of the character screens taken from the modern game (Maitre, 23/12/2026: 'remplacer les fonds de selection / creation de personnage par ceux de midnight'), copied raw (no conversion: wxl-modern-m2 reads them, wxl-db2's TextureFilePath names their textures) under our own names: every ChrRaces CreateScreenFileDataID and SelectScreenFileDataID decor, in the folder below, textures in the textures folder. The game files stay out of git (decors/out/, rebuilt by build_decors.py); the framing of each decor is extension/framing/framing_table.py's (camera moved forward), checked by check_framing.py.",
+  "folder": "Interface\\Glues\\Models\\ForeverUI",
+  "textures": "Interface\\Glues\\Models\\ForeverUI\\Textures",
+  "archive": "patch-ForeverUI-decors.MPQ"
+}

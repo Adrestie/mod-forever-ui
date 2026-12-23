@@ -188,15 +188,58 @@ for _, t in ipairs({ GlueAmbienceTracks, CharModelFogInfo, RaceLights }) do
 		end })
 	end
 end
+-- The decors of the modern game (Maitre, 23/12/2026), raw, in patch-ForeverUI-decors.MPQ under our own
+-- names (decors/build_decors.py; wxl-modern-m2 reads them, wxl-db2 names their textures): at creation
+-- one decor per faction (ChrRaces CreateScreenFileDataID), at selection the race's own
+-- (SelectScreenFileDataID). The tables keep the race's sound, fog and lights.
+local DECORS = "Interface\\Glues\\Models\\ForeverUI\\"
+local CREATE_DECOR = { Alliance = "ui_alliance", Horde = "ui_horde", PANDAREN = "ui_pandarencharacterselect" }
+local SELECT_DECOR = {
+	HUMAN = "ui_human", ORC = "ui_orc", DWARF = "ui_dwarf", NIGHTELF = "ui_nightelf", SCOURGE = "ui_scourge",
+	TAUREN = "ui_tauren", GNOME = "ui_gnome", TROLL = "ui_troll", GOBLIN = "ui_goblin", BLOODELF = "ui_bloodelf",
+	DRAENEI = "ui_draenei", WORGEN = "ui_worgen", PANDAREN = "ui_pandaren", NIGHTBORNE = "ui_nightborneelf",
+	HIGHMOUNTAINTAUREN = "ui_highmountaintauren", VOIDELF = "ui_voidelf", LIGHTFORGEDDRAENEI = "ui_lightforgeddraenei",
+	ZANDALARITROLL = "ui_zandalari", KULTIRAN = "ui_kultiran", DARKIRONDWARF = "ui_darkirondwarf",
+	VULPERA = "ui_vulpera", MAGHARORC = "ui_orcclan", MECHAGNOME = "ui_mechagnome", DRACTHYR = "ui_dracthyr",
+	EARTHEN = "ui_earthen", EARTHENDWARF = "ui_earthen", HARANIR = "ui_haranir", HARRONIR = "ui_haranir",
+}
+local function decorPath(stem)
+	return DECORS .. "ForeverUI_" .. stem .. "\\ForeverUI_" .. stem .. ".m2"
+end
+-- the decor for a scene name, or nil: creation by the chosen race's faction, selection by race
+local function decorFor(setter, name)
+	local key = string.upper(name)
+	if setter == "SetCharSelectBackground" then
+		return SELECT_DECOR[key] and decorPath(SELECT_DECOR[key]), SELECT_DECOR[key]
+	end
+	if CREATE_DECOR[key] then
+		return decorPath(CREATE_DECOR[key])
+	end
+	local faction = raceFaction[key]
+	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
+		local _, selected = GetFactionForRace(GetSelectedRace())
+		faction = selected or faction
+	end
+	return CREATE_DECOR[faction or ""] and decorPath(CREATE_DECOR[faction])
+end
 -- the scene's model, in place of one the client does not have
 for _, setter in ipairs({ "SetCharCustomizeBackground", "SetCharSelectBackground" }) do
 	local set = _G[setter]
 	if set then
 		_G[setter] = function(path, ...)
 			local name = type(path) == "string" and string.match(path, "UI_([%w_]+)%.[mM]2$")
-			if name and not hasScene(name) then
-				local scene = sceneFor(name)
-				path = "Interface\\Glues\\Models\\UI_" .. scene .. "\\UI_" .. scene .. ".m2"
+			if name then
+				local decor, stem = decorFor(setter, name)
+				-- the extension tells apart list decors that share one camera (ui_goblin, ui_worgen)
+				if setter == "SetCharSelectBackground" and ForeverUI_SetDecor then
+					ForeverUI_SetDecor(stem)
+				end
+				if decor then
+					path = decor
+				elseif not hasScene(name) then
+					local scene = sceneFor(name)
+					path = "Interface\\Glues\\Models\\UI_" .. scene .. "\\UI_" .. scene .. ".m2"
+				end
 			end
 			return set(path, ...)
 		end

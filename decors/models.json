@@ -1,0 +1,1674 @@
+{
+ "ForeverUI_ui_bloodelf": {
+  "source": 131921,
+  "source_name": "interface\\glues\\models\\ui_bloodelf\\ui_bloodelf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_bloodelf\\ForeverUI_ui_bloodelf.m2",
+  "skins": 1,
+  "textures": [
+   131908,
+   1065420,
+   1065421,
+   1065422,
+   131916,
+   1065423,
+   131920,
+   1065424,
+   1065425,
+   1065426,
+   1065427,
+   1065428,
+   1065429,
+   1065430,
+   131918,
+   1065431,
+   131911,
+   131915,
+   131914,
+   1065432,
+   131919,
+   131917,
+   131913,
+   131912,
+   131910,
+   131909,
+   1065433,
+   1065434,
+   1065435,
+   1065436,
+   1065437,
+   1065438,
+   1065439,
+   1065440,
+   1065441,
+   1065442,
+   1065443,
+   1065444,
+   1065445
+  ],
+  "chunks": [
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 10,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_draenei": {
+  "source": 131934,
+  "source_name": "interface\\glues\\models\\ui_draenei\\ui_draenei.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_draenei\\ForeverUI_ui_draenei.m2",
+  "skins": 1,
+  "textures": [
+   1063447,
+   131931,
+   1063448,
+   1063449,
+   1063450,
+   1063451,
+   131933,
+   1063452,
+   1063453,
+   1063454,
+   131928,
+   131922,
+   131925,
+   1063455,
+   1127948,
+   131924,
+   131932,
+   1063457,
+   131929,
+   131923,
+   131930,
+   1063458,
+   131926
+  ],
+  "chunks": [
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 11,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_dwarf": {
+  "source": 131940,
+  "source_name": "interface\\glues\\models\\ui_dwarf\\ui_dwarf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_dwarf\\ForeverUI_ui_dwarf.m2",
+  "skins": 2,
+  "textures": [
+   1063459,
+   1063460,
+   1063461,
+   1063464,
+   131937,
+   1063465,
+   131936,
+   1063466,
+   1063467,
+   1063468,
+   1063469,
+   1063469,
+   1063470,
+   1063475,
+   1063476,
+   1063477,
+   1063478,
+   1063485,
+   1063486,
+   1063487,
+   1063490,
+   1301042,
+   1064309,
+   1063474,
+   1063473,
+   1063472,
+   1063471,
+   1063484,
+   1063483,
+   1063482,
+   1063481,
+   1063480,
+   1063479,
+   1063488,
+   1063489,
+   1127949
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 3,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_human": {
+  "source": 131948,
+  "source_name": "interface\\glues\\models\\ui_human\\ui_human.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_human\\ForeverUI_ui_human.m2",
+  "skins": 2,
+  "textures": [
+   1063499,
+   644000,
+   1063500,
+   1063502,
+   1063503,
+   1063504,
+   1063505,
+   1063506,
+   1063507,
+   1063508,
+   605378,
+   605373,
+   605374,
+   605377,
+   605376,
+   605375
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 1,
+    "screen": "select"
+   },
+   {
+    "race": 75,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_nightelf": {
+  "source": 131993,
+  "source_name": "interface\\glues\\models\\ui_nightelf\\ui_nightelf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_nightelf\\ForeverUI_ui_nightelf.m2",
+  "skins": 1,
+  "textures": [
+   131987,
+   1093181,
+   1510484,
+   131983,
+   131990,
+   1063509,
+   1063526,
+   1063510,
+   1063511,
+   1063513,
+   1063514,
+   1063515,
+   1063516,
+   1063520,
+   131989,
+   131984,
+   1063528,
+   1063529,
+   1063530,
+   1063533,
+   1063534,
+   1093182,
+   1127985,
+   1063523,
+   1127976,
+   1063522,
+   1063512,
+   1063532,
+   1063524,
+   1063525,
+   1063527,
+   1063531
+  ],
+  "chunks": [
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 4,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_orc": {
+  "source": 132003,
+  "source_name": "interface\\glues\\models\\ui_orc\\ui_orc.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_orc\\ForeverUI_ui_orc.m2",
+  "skins": 1,
+  "textures": [
+   1066997,
+   1066998,
+   1066999,
+   1067000,
+   1067001,
+   1066994,
+   1066995,
+   1066996,
+   1066668,
+   131997,
+   131998,
+   131994,
+   132002,
+   1066669,
+   1066670,
+   1066671,
+   1066672,
+   1066673,
+   1066674,
+   1066675,
+   1066676,
+   1066677,
+   1066678,
+   1066679,
+   1066680,
+   1066681,
+   1066682,
+   1066686,
+   1063541,
+   1067119,
+   1066684
+  ],
+  "chunks": [
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 2,
+    "screen": "select"
+   },
+   {
+    "race": 76,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_scourge": {
+  "source": 132035,
+  "source_name": "interface\\glues\\models\\ui_scourge\\ui_scourge.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_scourge\\ForeverUI_ui_scourge.m2",
+  "skins": 4,
+  "textures": [
+   1063542,
+   1063543,
+   132026,
+   1063548,
+   1063550,
+   1063549,
+   1063551,
+   1063552,
+   1063555,
+   1063556,
+   1063561,
+   1063562,
+   1063563,
+   1063564,
+   1063565,
+   1063566,
+   1063567,
+   1063568,
+   1063569,
+   1063571,
+   1063572,
+   132028,
+   1063573,
+   1063544,
+   1063545,
+   1127983,
+   1063559,
+   1063557,
+   1063553,
+   1063554,
+   1063570
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 5,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_tauren": {
+  "source": 132046,
+  "source_name": "interface\\glues\\models\\ui_tauren\\ui_tauren.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_tauren\\ForeverUI_ui_tauren.m2",
+  "skins": 1,
+  "textures": [
+   1063577,
+   1063578,
+   1063579,
+   1063580,
+   1063581,
+   1063582,
+   1063583,
+   1063584,
+   1063585,
+   1063586,
+   1063587,
+   1063588,
+   1063589,
+   1063590,
+   1063592,
+   1063593,
+   1063591,
+   1063594,
+   1063595,
+   1063596,
+   1063597,
+   1063598
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 6,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_worgen": {
+  "source": 313254,
+  "source_name": "interface\\glues\\models\\ui_worgen\\ui_worgen.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_worgen\\ForeverUI_ui_worgen.m2",
+  "skins": 4,
+  "textures": [
+   1128718,
+   313242,
+   313243,
+   313244,
+   313245,
+   313246,
+   313247,
+   1087260,
+   1128721,
+   1128722,
+   1128723,
+   1128724,
+   313249,
+   313250,
+   1128726,
+   1128727,
+   1128730,
+   1128731,
+   313252,
+   313253,
+   313482,
+   313483,
+   313741,
+   313742,
+   313743,
+   313744,
+   313745,
+   313864,
+   1128725,
+   1128719,
+   1128732,
+   1128733,
+   1128734,
+   1128720,
+   1128728,
+   1128729
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 22,
+    "screen": "select"
+   },
+   {
+    "race": 23,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_goblin": {
+  "source": 319097,
+  "source_name": "interface\\glues\\models\\ui_goblin\\ui_goblin.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_goblin\\ForeverUI_ui_goblin.m2",
+  "skins": 4,
+  "textures": [
+   1065446,
+   319082,
+   319083,
+   319084,
+   319085,
+   319086,
+   319087,
+   319088,
+   319089,
+   1065447,
+   319090,
+   319091,
+   319092,
+   319542,
+   319093,
+   319094,
+   319543,
+   319544,
+   1065448,
+   1065449,
+   1065450,
+   1065451,
+   1065452,
+   1065453,
+   319096,
+   1065454,
+   1065455,
+   319545,
+   319546
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 9,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_troll": {
+  "source": 429097,
+  "source_name": "interface\\glues\\models\\ui_troll\\ui_troll.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_troll\\ForeverUI_ui_troll.m2",
+  "skins": 4,
+  "textures": [
+   1063599,
+   429084,
+   429085,
+   429086,
+   429087,
+   429088,
+   429089,
+   429090,
+   1063600,
+   1063601,
+   1063602,
+   429091,
+   429092,
+   1063603,
+   1063604,
+   1063605,
+   1063606,
+   429093,
+   1063607,
+   429094,
+   1063608,
+   1063609,
+   1063610,
+   1063611,
+   1063612,
+   429095,
+   429096
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 8,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_gnome": {
+  "source": 430171,
+  "source_name": "interface\\glues\\models\\ui_gnome\\ui_gnome.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_gnome\\ForeverUI_ui_gnome.m2",
+  "skins": 1,
+  "textures": [
+   430154,
+   430155,
+   430156,
+   430157,
+   430158,
+   430159,
+   1063493,
+   430160,
+   430161,
+   1063494,
+   430162,
+   430165,
+   1063495,
+   430166,
+   430167,
+   1063496,
+   430169,
+   430168,
+   1127950,
+   1127951,
+   1127952,
+   1127953,
+   1127954
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 7,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_pandaren": {
+  "source": 574549,
+  "source_name": "interface\\glues\\models\\ui_pandaren\\ui_pandaren.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_pandaren\\ForeverUI_ui_pandaren.m2",
+  "skins": 2,
+  "textures": [
+   1065574,
+   574541,
+   1065575,
+   1065576,
+   1065577,
+   1065578,
+   574548,
+   1065579,
+   1065580,
+   1065581,
+   1065582,
+   651273,
+   574542,
+   574543,
+   574544,
+   574545,
+   574546,
+   574547
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 24,
+    "screen": "select"
+   },
+   {
+    "race": 25,
+    "screen": "select"
+   },
+   {
+    "race": 26,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_alliance": {
+  "source": 623712,
+  "source_name": "interface\\glues\\models\\ui_alliance\\ui_alliance.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_alliance\\ForeverUI_ui_alliance.m2",
+  "skins": 4,
+  "textures": [
+   1063358,
+   650623,
+   1063366,
+   1063373,
+   650625,
+   1063359,
+   650626,
+   1063374,
+   1063375,
+   650628,
+   650629,
+   1063377,
+   651053,
+   1063360,
+   1063365,
+   1063364,
+   650624,
+   1063363,
+   1063362,
+   1063361,
+   1063367,
+   1063368,
+   1063376,
+   1063385,
+   1063378,
+   651049,
+   1063382,
+   1063381,
+   1063379,
+   650627,
+   1063383,
+   1063372,
+   1063370,
+   1063371,
+   1063369
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 1,
+    "screen": "creation"
+   },
+   {
+    "race": 3,
+    "screen": "creation"
+   },
+   {
+    "race": 4,
+    "screen": "creation"
+   },
+   {
+    "race": 7,
+    "screen": "creation"
+   },
+   {
+    "race": 11,
+    "screen": "creation"
+   },
+   {
+    "race": 22,
+    "screen": "creation"
+   },
+   {
+    "race": 23,
+    "screen": "creation"
+   },
+   {
+    "race": 25,
+    "screen": "creation"
+   },
+   {
+    "race": 29,
+    "screen": "creation"
+   },
+   {
+    "race": 30,
+    "screen": "creation"
+   },
+   {
+    "race": 32,
+    "screen": "creation"
+   },
+   {
+    "race": 34,
+    "screen": "creation"
+   },
+   {
+    "race": 37,
+    "screen": "creation"
+   },
+   {
+    "race": 52,
+    "screen": "creation"
+   },
+   {
+    "race": 75,
+    "screen": "creation"
+   },
+   {
+    "race": 85,
+    "screen": "creation"
+   },
+   {
+    "race": 86,
+    "screen": "creation"
+   }
+  ]
+ },
+ "ForeverUI_ui_horde": {
+  "source": 623714,
+  "source_name": "interface\\glues\\models\\ui_horde\\ui_horde.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_horde\\ForeverUI_ui_horde.m2",
+  "skins": 4,
+  "textures": [
+   984454,
+   984461,
+   984462,
+   984453,
+   625033,
+   984466,
+   984463,
+   625034,
+   984468,
+   984469,
+   984459,
+   984460,
+   625027,
+   625028,
+   625029,
+   625030,
+   625031,
+   625032,
+   984464,
+   984465,
+   984458,
+   984457,
+   984455,
+   625039,
+   625042,
+   625043,
+   625041,
+   1127975,
+   625048,
+   1127974
+  ],
+  "chunks": [
+   "MD21",
+   "SFID",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 2,
+    "screen": "creation"
+   },
+   {
+    "race": 5,
+    "screen": "creation"
+   },
+   {
+    "race": 6,
+    "screen": "creation"
+   },
+   {
+    "race": 8,
+    "screen": "creation"
+   },
+   {
+    "race": 9,
+    "screen": "creation"
+   },
+   {
+    "race": 10,
+    "screen": "creation"
+   },
+   {
+    "race": 26,
+    "screen": "creation"
+   },
+   {
+    "race": 27,
+    "screen": "creation"
+   },
+   {
+    "race": 28,
+    "screen": "creation"
+   },
+   {
+    "race": 31,
+    "screen": "creation"
+   },
+   {
+    "race": 35,
+    "screen": "creation"
+   },
+   {
+    "race": 36,
+    "screen": "creation"
+   },
+   {
+    "race": 70,
+    "screen": "creation"
+   },
+   {
+    "race": 76,
+    "screen": "creation"
+   },
+   {
+    "race": 84,
+    "screen": "creation"
+   },
+   {
+    "race": 91,
+    "screen": "creation"
+   }
+  ]
+ },
+ "ForeverUI_ui_pandarencharacterselect": {
+  "source": 623716,
+  "source_name": "interface\\glues\\models\\ui_pandarencharacterselect\\ui_pandarencharacterselect.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_pandarencharacterselect\\ForeverUI_ui_pandarencharacterselect.m2",
+  "skins": 1,
+  "textures": [
+   1508066,
+   625591,
+   625592,
+   625594,
+   625595,
+   625596,
+   1508067,
+   1508068,
+   625597,
+   625599,
+   645876,
+   625600,
+   625601,
+   1508069,
+   1508070,
+   625598,
+   1508071,
+   1508072,
+   1508074,
+   1508075,
+   1508076,
+   1508077,
+   1508078,
+   1508079,
+   1508080,
+   1508081,
+   1508082,
+   1508083,
+   1508084,
+   1508085,
+   1508086,
+   1508087,
+   1508088,
+   1508089,
+   1508090,
+   1508091
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 24,
+    "screen": "creation"
+   }
+  ]
+ },
+ "ForeverUI_ui_highmountaintauren": {
+  "source": 1662239,
+  "source_name": "interface\\glues\\models\\ui_highmountaintauren\\ui_highmountaintauren.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_highmountaintauren\\ForeverUI_ui_highmountaintauren.m2",
+  "skins": 2,
+  "textures": [
+   1662434,
+   1708338,
+   1708339,
+   1708340,
+   1708341,
+   1708342,
+   1708343,
+   1708344,
+   1708345,
+   1708346,
+   1708347,
+   1708348,
+   1708349,
+   1708350,
+   1708351,
+   1708352,
+   1708353,
+   1708354,
+   1708355,
+   1708356,
+   1708357,
+   1708358,
+   1708359,
+   1708360,
+   1708361,
+   1708362,
+   1708363,
+   1708364,
+   1708365,
+   1708366,
+   1708367,
+   1708368,
+   1708369,
+   1708370,
+   1708371,
+   1708372,
+   1708373,
+   1708374
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 28,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_nightborneelf": {
+  "source": 1662240,
+  "source_name": "interface\\glues\\models\\ui_nightborneelf\\ui_nightborneelf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_nightborneelf\\ForeverUI_ui_nightborneelf.m2",
+  "skins": 2,
+  "textures": [
+   1723379,
+   1723380,
+   1723381,
+   1723382,
+   1723383,
+   1723384,
+   1723385,
+   1723386,
+   1723398,
+   1723387,
+   1723388,
+   1723389,
+   1723390,
+   1723391,
+   1723392,
+   1723393,
+   1723394,
+   1723395,
+   1723396,
+   1723399,
+   1723400,
+   1723790,
+   1723791,
+   1723397
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 27,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_lightforgeddraenei": {
+  "source": 1662241,
+  "source_name": "interface\\glues\\models\\ui_lightforgeddraenei\\ui_lightforgeddraenei.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_lightforgeddraenei\\ForeverUI_ui_lightforgeddraenei.m2",
+  "skins": 1,
+  "textures": [
+   1725192,
+   1725193,
+   1725194,
+   1725195,
+   1662461,
+   1725196,
+   1725197,
+   1725198,
+   1725199,
+   1725200,
+   1725201
+  ],
+  "chunks": [
+   "EXP2",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 30,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_voidelf": {
+  "source": 1662242,
+  "source_name": "interface\\glues\\models\\ui_voidelf\\ui_voidelf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_voidelf\\ForeverUI_ui_voidelf.m2",
+  "skins": 1,
+  "textures": [
+   1811221,
+   1811223,
+   1811225,
+   1811227,
+   1811229,
+   1811231,
+   1811233,
+   1811235,
+   1811237,
+   1811239,
+   1811241,
+   1811243,
+   1811245,
+   1811247,
+   1811249,
+   1811251,
+   1811253,
+   1811255,
+   1811257,
+   1811259,
+   1811261,
+   1811263,
+   1811265,
+   1811267
+  ],
+  "chunks": [
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 29,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_darkirondwarf": {
+  "source": 2005930,
+  "source_name": "interface\\glues\\models\\ui_darkirondwarf\\ui_darkirondwarf.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_darkirondwarf\\ForeverUI_ui_darkirondwarf.m2",
+  "skins": 1,
+  "textures": [
+   2053857,
+   2053859,
+   2053861,
+   2053863,
+   2053865,
+   2053867,
+   2053869,
+   2053871,
+   2053873,
+   2053875,
+   2053877,
+   2053879,
+   2053881,
+   2053883,
+   2053885,
+   2006133,
+   2053887,
+   2053889,
+   2053891,
+   2053893,
+   2053895,
+   2053897,
+   2053899,
+   2203808
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 34,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_orcclan": {
+  "source": 2005932,
+  "source_name": "interface\\glues\\models\\ui_orcclan\\ui_orcclan.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_orcclan\\ForeverUI_ui_orcclan.m2",
+  "skins": 1,
+  "textures": [
+   2006239,
+   2053802,
+   2006243,
+   2053804,
+   2053806,
+   2006245,
+   2053768,
+   2053770,
+   2053772,
+   2053776,
+   2053778,
+   2053780,
+   2053782,
+   2053784,
+   2053786,
+   2053788,
+   2053790,
+   2053792,
+   2053794,
+   2053796,
+   2053798,
+   2053800,
+   2006237,
+   2053774
+  ],
+  "chunks": [
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 36,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_kultiran": {
+  "source": 2575493,
+  "source_name": "interface\\glues\\models\\ui_kultiran\\ui_kultiran.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_kultiran\\ForeverUI_ui_kultiran.m2",
+  "skins": 2,
+  "textures": [
+   2626006,
+   2626007,
+   2626008,
+   2626009,
+   2626010,
+   2626011,
+   2626012,
+   2626013,
+   2626014,
+   2626015,
+   2626016,
+   2626017,
+   2626018,
+   2626019,
+   2626020,
+   2626021,
+   2626022,
+   2626023,
+   2626024,
+   2626025,
+   2626026,
+   2626027,
+   2626028,
+   2626029,
+   2626030,
+   2626031,
+   2626032,
+   2626033,
+   2626034,
+   2626035,
+   2626036,
+   2626037,
+   2626038,
+   2626039
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 32,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_zandalari": {
+  "source": 2743642,
+  "source_name": "interface\\glues\\models\\ui_zandalari\\ui_zandalari.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_zandalari\\ForeverUI_ui_zandalari.m2",
+  "skins": 4,
+  "textures": [
+   2743648,
+   2743649,
+   2743650,
+   2743651,
+   2743652,
+   2743654,
+   2743655,
+   2743656,
+   2743658,
+   2743660,
+   2743662,
+   2743664,
+   2743666,
+   2743668,
+   2743670,
+   2743672,
+   2743675,
+   2743676,
+   2743678,
+   2743680,
+   2743682,
+   2743684,
+   2743686,
+   2743688,
+   2743690,
+   2743692,
+   2743694,
+   2743696,
+   2743698,
+   2743700,
+   2743702,
+   2743704,
+   2743706,
+   2743708
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 31,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_mechagnome": {
+  "source": 3188839,
+  "source_name": "interface\\glues\\models\\ui_mechagnome\\ui_mechagnome.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_mechagnome\\ForeverUI_ui_mechagnome.m2",
+  "skins": 3,
+  "textures": [
+   3189500,
+   3189501,
+   3189503,
+   3189504,
+   3189505,
+   3189506,
+   3189507,
+   3189509,
+   3189511,
+   3189513,
+   3189515,
+   3189517,
+   3189519,
+   3189521,
+   3189523,
+   3189525,
+   3189527,
+   3189529,
+   3189532,
+   3189535,
+   3189538,
+   3189540,
+   3189543,
+   3189546,
+   3189549,
+   3189552,
+   3189555,
+   3189558,
+   3189561,
+   3189564,
+   3189567,
+   3189570,
+   3189576,
+   3189579,
+   3196834,
+   3196835,
+   3196836,
+   3196837,
+   3196838,
+   3196841,
+   3196842,
+   3196843,
+   3196855,
+   3196858,
+   3196862,
+   3196866,
+   3196870
+  ],
+  "chunks": [
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 37,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_vulpera": {
+  "source": 3188841,
+  "source_name": "interface\\glues\\models\\ui_vulpera\\ui_vulpera.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_vulpera\\ForeverUI_ui_vulpera.m2",
+  "skins": 1,
+  "textures": [
+   3190296,
+   3190298,
+   3190300,
+   3190302,
+   3190304,
+   3190306,
+   3190308,
+   3190310,
+   3190312,
+   3190314,
+   3190316,
+   3190318,
+   3190320,
+   3190322,
+   3190324,
+   3190326,
+   3190328,
+   3195214,
+   3195215,
+   3195216,
+   3195217,
+   3195218,
+   3195219,
+   3195220,
+   3195222,
+   3195223,
+   3195224,
+   3196823,
+   3196824
+  ],
+  "chunks": [
+   "LDV1",
+   "MD21",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 35,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_dracthyr": {
+  "source": 4620425,
+  "source_name": "interface\\glues\\models\\ui_dracthyr\\ui_dracthyr.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_dracthyr\\ForeverUI_ui_dracthyr.m2",
+  "skins": 1,
+  "textures": [
+   4624244,
+   4624245,
+   4624246,
+   4624247,
+   4624248,
+   4624249,
+   4624250,
+   4620831,
+   4620699,
+   4620700,
+   4620701,
+   4620702,
+   4620703,
+   4620704,
+   4620705,
+   4620706,
+   4620707,
+   4620708,
+   4620710,
+   4620711,
+   4620712,
+   4620713,
+   4620709,
+   4628915,
+   4628916,
+   4628917,
+   4628918,
+   4628919,
+   4628920,
+   4624251,
+   4624252,
+   4624253,
+   4624254,
+   4624255,
+   4624256
+  ],
+  "chunks": [
+   "DBOC",
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 52,
+    "screen": "select"
+   },
+   {
+    "race": 70,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_earthen": {
+  "source": 5797525,
+  "source_name": "interface\\glues\\models\\ui_earthen\\ui_earthen.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_earthen\\ForeverUI_ui_earthen.m2",
+  "skins": 1,
+  "textures": [
+   5828248,
+   5828250,
+   5828252,
+   5828254,
+   5828257,
+   5828258,
+   5828260,
+   5828262,
+   5828263,
+   5828265,
+   5828267,
+   5828269,
+   5828271,
+   5828272,
+   5828274,
+   5828276,
+   5828278,
+   5828279,
+   5828283,
+   5828284,
+   5828286,
+   5828288,
+   5828290,
+   5828292,
+   5828294,
+   5828281,
+   5828296,
+   5828297,
+   5828299,
+   5828301,
+   5828303,
+   5828305,
+   5828307,
+   5828309,
+   5828311,
+   5828312,
+   5828314,
+   5828316,
+   5828318,
+   5828320,
+   5836928,
+   5836929,
+   5836930,
+   5836931,
+   5836932,
+   5836933,
+   5836934,
+   5836935,
+   5836936,
+   5836937,
+   5836938,
+   5836939,
+   5836940,
+   5836941,
+   5836942,
+   5836943,
+   5836944,
+   5836945,
+   5836946,
+   5836947,
+   5836948,
+   5836949,
+   5836950,
+   5836951,
+   5836952,
+   5836953,
+   5836954,
+   5836955
+  ],
+  "chunks": [
+   "DETL",
+   "EDGF",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 84,
+    "screen": "select"
+   },
+   {
+    "race": 85,
+    "screen": "select"
+   }
+  ]
+ },
+ "ForeverUI_ui_haranir": {
+  "source": 7446723,
+  "source_name": "interface\\glues\\models\\ui_haranir\\ui_haranir.m2",
+  "file": "Interface\\Glues\\Models\\ForeverUI\\ForeverUI_ui_haranir\\ForeverUI_ui_haranir.m2",
+  "skins": 1,
+  "textures": [
+   7466824,
+   7466825,
+   7466826,
+   7466827,
+   7466858,
+   7466859,
+   7466860,
+   7466861,
+   7466862,
+   7466864,
+   7466865,
+   7466867,
+   7466869,
+   7466871,
+   7466873,
+   7466875,
+   7466877,
+   7466879,
+   7466880,
+   7466882,
+   7466884,
+   7466886,
+   7466887,
+   7466889,
+   7466890
+  ],
+  "chunks": [
+   "DBOC",
+   "DETL",
+   "EXP2",
+   "LDV1",
+   "MD21",
+   "PGD1",
+   "SFID",
+   "TEXL",
+   "TXAC",
+   "TXID"
+  ],
+  "used_by": [
+   {
+    "race": 86,
+    "screen": "select"
+   },
+   {
+    "race": 91,
+    "screen": "select"
+   }
+  ]
+ }
+}

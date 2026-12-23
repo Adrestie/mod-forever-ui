@@ -60,6 +60,18 @@ namespace foreverui::framing
 
         constexpr uintptr_t kCreation = 0x00B6B1A0;      ///< the character being made, or null
         constexpr uintptr_t kCreationFrame = 0x00B6B184; ///< SetCharCustomizeFrame's model frame, or null
+        constexpr uintptr_t kSelectFrame = 0x00B6B1FC;   ///< SetCharSelectModelFrame's model frame, or null (0x4E2F60)
+
+        /// 1 if camera is the creation frame's camera, 2 if the character list's, else 0
+        int FrameOf(const void* camera)
+        {
+            if (!camera) return 0;
+            const uintptr_t creation = Read<uintptr_t>(kCreationFrame);
+            if (creation && Read<void*>(creation + 0x2A4) == camera) return 1;
+            const uintptr_t select = Read<uintptr_t>(kSelectFrame);
+            if (select && Read<void*>(select + 0x2A4) == camera) return 2;
+            return 0;
+        }
         /// The scale s at which value is ref (value = s x ref, to 1/1000 of its length), or 0. The
         /// game hands the camera back scaled with the scene (0.41 at 23/12/2026), never moved.
         float ScaleTo(const float* value, const float* ref)
@@ -70,6 +82,27 @@ namespace foreverui::framing
             if (!(s > 0.01f && s < 100.0f)) return 0;
             const float dx = value[0] - s * ref[0], dy = value[1] - s * ref[1], dz = value[2] - s * ref[2];
             return std::sqrt(dx * dx + dy * dy + dz * dz) <= 0.001f * s * std::sqrt(rr) + 0.001f ? s : 0;
+        }
+
+        constexpr int kSceneCount = int(sizeof kScenes / sizeof kScenes[0]);
+        int g_screen = 1;   ///< the screen of the camera being read: 1 creation, 2 character list
+        int g_hint = -1;    ///< the list decor the interface last named (ForeverUI_SetDecor), or -1
+
+        /// The scene of this screen whose camera is at position (its scale in *k), or -1. Decors of the
+        /// list can share one camera (ui_goblin and ui_worgen): the one the interface named wins.
+        int Find(const float* position, float* k)
+        {
+            int found = -1;
+            for (int i = 0; i < kSceneCount; ++i)
+            {
+                const Scene& s = kScenes[i];
+                if (s.select != (g_screen == 2)) continue;
+                const float ki = ScaleTo(position, s.camera);
+                if (!ki) continue;
+                if (found < 0 || i == g_hint) { found = i; *k = ki; }
+                if (i == g_hint || g_screen != 2) break;
+            }
+            return found;
         }
 
         // --- the setting file: cadrage.txt beside the DLL, read at each rebuild of the character -----
@@ -158,36 +191,107 @@ namespace foreverui::framing
     float DescentOf(uint32_t id, const float* out, const Settings&)
     {
         if (id != 7) return 0;   // the frame's copy of the target (8) is never used by the game
-        for (const Scene& s : kScenes)
-            if (const float k = ScaleTo(out, s.camera)) return k * s.descent;
-        return 0;
+        float k = 0;
+        const int i = Find(out, &k);
+        return i < 0 ? 0 : k * kScenes[i].descent;
+    }
+
+    namespace
+    {
+        /// v turned by a around the vertical
+        void Turn(float a, const float* v, float* out)
+        {
+            const float c = std::cos(a), s = std::sin(a);
+            out[0] = c * v[0] - s * v[1]; out[1] = s * v[0] + c * v[1]; out[2] = v[2];
+        }
+        /// Scene s's eye at scale k: its camera moved (move, descent), then turned around the character
+        void SceneEye(const Scene& s, float k, float* eye)
+        {
+            float rel[3];
+            for (int j = 0; j < 3; ++j) rel[j] = k * (s.camera[j] + s.move[j] - s.attach[j]);
+            rel[2] -= k * s.descent;
+            float t[3]; Turn(s.turn, rel, t);
+            for (int j = 0; j < 3; ++j) eye[j] = k * s.attach[j] + t[j];
+        }
+        /// Scene s's view direction at scale k (target minus camera), turned
+        void SceneView(const Scene& s, float k, float* view)
+        {
+            const float d[3] = { k * (s.target[0] - s.camera[0]), k * (s.target[1] - s.camera[1]), k * (s.target[2] - s.camera[2]) };
+            Turn(s.turn, d, view);
+        }
+        float g_turn = 0;   ///< the turn of the last creation scene seen (the character turns as much)
+    }
+
+    bool MoveOf(uint32_t id, const float* out, const Settings& settings, float* move)
+    {
+        move[0] = move[1] = move[2] = 0;
+        if (id != 7) return false;
+        (void)settings;
+        float k = 0;
+        const int i = Find(out, &k);
+        if (i < 0) return false;
+        const Scene& s = kScenes[i];
+        if (s.turn == 0)
+        {
+            move[0] = k * s.move[0]; move[1] = k * s.move[1]; move[2] = k * s.move[2] - k * s.descent;
+        }
+        else
+        {
+            float eye[3]; SceneEye(s, k, eye);
+            for (int j = 0; j < 3; ++j) move[j] = eye[j] - out[j];
+        }
+        return move[0] != 0 || move[1] != 0 || move[2] != 0;
+    }
+
+    void SetScreen(int screen) { g_screen = screen == 2 ? 2 : 1; }
+
+    void SetDecor(const char* stem)
+    {
+        g_hint = -1;
+        if (!stem) return;
+        for (int i = 0; i < kSceneCount; ++i)
+            if (kScenes[i].select && !std::strncmp(kScenes[i].name, "Select_", 7) && !_stricmp(kScenes[i].name + 7, stem)) g_hint = i;
+    }
+
+    float TurnOf(const float* position)
+    {
+        float k = 0;
+        const int i = Find(position, &k);
+        return i < 0 ? 0 : kScenes[i].turn;
     }
 
     bool TargetKnown(const float* position, const float* target)
     {
-        for (const Scene& s : kScenes)
-        {
-            const float k = ScaleTo(position, s.camera);
-            if (!k) continue;
-            const float kt = ScaleTo(target, s.target);
-            return kt && std::fabs(kt - k) <= 0.01f * k;
-        }
-        return false;
+        float k = 0;
+        const int i = Find(position, &k);
+        if (i < 0) return false;
+        const float kt = ScaleTo(target, kScenes[i].target);
+        return kt && std::fabs(kt - k) <= 0.01f * k;
     }
 
-    float TiltOf(const float* position, const float* target, const Settings& settings)
+    namespace
     {
-        for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
+        /// The tilt of scene i at scale k for race and sex (a decor's: the race's own, else the scene's)
+        float SceneTilt(int i, float k, const Settings& settings, uint32_t race, uint32_t sex)
         {
             const Scene& s = kScenes[i];
-            const float k = ScaleTo(position, s.camera);
-            if (!k) continue;
-            const float kt = ScaleTo(target, s.target);
-            if (!kt || std::fabs(kt - k) > 0.01f * k || s.frozen) return 0;
-            const float feet = settings.FeetOf(i, s.feet);
-            return k * (s.tilt + (feet - s.feet) * s.perScreen);
+            if (s.frozen) return 0;
+            float base = s.tilt;
+            if (s.decor && sex <= 1)
+                for (const Race& r : kRaces)
+                    if (r.id == race) base = r.tilt[sex];
+            return k * (base + (settings.FeetOf(i, s.feet) - s.feet) * s.perScreen);
         }
-        return 0;
+    }
+
+    float TiltOf(const float* position, const float* target, const Settings& settings, uint32_t race, uint32_t sex)
+    {
+        float k = 0;
+        const int i = Find(position, &k);
+        if (i < 0) return 0;
+        const float kt = ScaleTo(target, kScenes[i].target);
+        if (!kt || std::fabs(kt - k) > 0.01f * k) return 0;
+        return SceneTilt(i, k, settings, race, sex);
     }
 
     float g_zoom = 0;
@@ -202,23 +306,23 @@ namespace foreverui::framing
         const Race* r = nullptr;
         for (const Race& x : kRaces) if (x.id == race) r = &x;
         if (!r) return false;
-        for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
+        float k = 0;
+        const int i = Find(position, &k);
+        if (i >= 0 && g_screen == 1)
         {
             const Scene& s = kScenes[i];
-            const float k = ScaleTo(position, s.camera);
-            if (!k) continue;
             const float f = (zoom > 100 ? 100 : zoom) / 100.0f;
             const float size = r->scale[sex] * settings.SizeOf(race, sex);
-            const float tilt = s.frozen ? 0 : k * (s.tilt + (settings.FeetOf(i, s.feet) - s.feet) * s.perScreen);
-            float P[3], Pe[3], T[3], H[3];
+            const float tilt = SceneTilt(i, k, settings, race, sex);
+            float P[3], Pe[3], T[3], H[3], view[3];
+            SceneEye(s, k, Pe);              // where the eye is (frozen scenes: lowered; decors: moved forward, turned)
+            SceneView(s, k, view);
             for (int j = 0; j < 3; ++j)
             {
                 P[j] = k * s.camera[j];
-                Pe[j] = P[j];
-                T[j] = k * s.target[j];
+                T[j] = P[j] + view[j];       // the camera's own target field, turned
                 H[j] = k * s.attach[j];
             }
-            Pe[2] -= k * s.descent;          // where the eye is (frozen scenes: lowered)
             T[2] -= tilt;                    // where the view points (other scenes: tilted)
             H[2] += k * r->aim[sex] * size;  // the eyes of the character
             float d0 = 0;
@@ -261,25 +365,69 @@ namespace foreverui::framing
         return 0;
     }
 
+    int __cdecl LuaSetDecor(void* L)
+    {
+        using IsStringFn = int(__cdecl*)(void*, int);
+        using ToStringFn = const char*(__cdecl*)(void*, int, size_t*);
+        SetDecor(reinterpret_cast<IsStringFn>(0x0084DF60)(L, 1) ? reinterpret_cast<ToStringFn>(0x0084E0E0)(L, 1, nullptr) : nullptr);
+        return 0;
+    }
+
+    namespace
+    {
+        float g_facing = 0;   ///< the last facing the game set
+        bool g_faced = false;
+
+        /// The creation character's place: the scale of its race and sex, turned with the scene
+        void Place(float facing)
+        {
+            const uintptr_t creation = Read<uintptr_t>(kCreation);
+            if (!creation) return;
+            void* model = Read<void*>(creation + 0x38);
+            const float scale = ScaleOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C));
+            if (!model || !(scale > 0)) return;
+            const float origin[3] = { 0, 0, 0 };
+            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing + g_turn,
+                scale * g_settings.SizeOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C)));
+        }
+    }
+
     void __cdecl SetFacing(float facing)
     {
         g_setFacing(facing);
-        const uintptr_t creation = Read<uintptr_t>(kCreation);
-        if (!creation) return;
+        g_facing = facing; g_faced = true;
+        if (!Read<uintptr_t>(kCreation)) return;
         ReadSettings();
-        void* model = Read<void*>(creation + 0x38);
-        const float scale = ScaleOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C));
-        if (!model || !(scale > 0)) return;
-        const float origin[3] = { 0, 0, 0 };
-        reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing, scale * g_settings.SizeOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C)));
+        Place(facing);
     }
+
+    float CurrentTurn() { return g_turn; }
 
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out)
     {
         const uintptr_t result = g_cameraProperty(object, id, out);
         if ((id != 7 && id != 8) || !object || !out) return result;
-        const uintptr_t frame = Read<uintptr_t>(kCreationFrame);
-        if (!frame || Read<void*>(frame + 0x2A4) != object) return result;
+        const int frame = FrameOf(object);
+        if (!frame) return result;
+        SetScreen(frame);
+        if (frame == 2)
+        {
+            // the character list: a decor's eye moves forward (MoveOf), the view tilts (CameraMatrix)
+            float move[3];
+            if (MoveOf(id, out, g_settings, move))
+                for (int j = 0; j < 3; ++j) out[j] += move[j];
+            return result;
+        }
+        // a turned decor: the character turns with the eye (once, when the scene changes)
+        if (id == 7)
+        {
+            const float turn = TurnOf(out);
+            if (turn != g_turn)
+            {
+                g_turn = turn;
+                if (g_faced) Place(g_facing);
+            }
+        }
         float eye[3], look[3];
         uint32_t race, sex;
         if (id == 7 && g_zoom > 0 && CreationRaceSex(&race, &sex) && ZoomView(out, g_settings, race, sex, g_zoom, eye, look))
@@ -287,18 +435,30 @@ namespace foreverui::framing
             out[0] = eye[0]; out[1] = eye[1]; out[2] = eye[2];
             return result;
         }
-        const float descent = DescentOf(id, out, g_settings);
-        out[2] -= descent;
+        float move[3];
+        if (MoveOf(id, out, g_settings, move))
+            for (int j = 0; j < 3; ++j) out[j] += move[j];
         return result;
     }
 
     uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag)
     {
-        const uintptr_t frame = camera ? Read<uintptr_t>(kCreationFrame) : 0;
-        if (!frame || Read<void*>(frame + 0x2A4) != camera) return g_cameraMatrix(camera, out, flag);
+        const int frame = FrameOf(camera);
+        if (!frame) return g_cameraMatrix(camera, out, flag);
         // 0x4BECF0 points the view from the camera's fields: position +0x3C, target +0x64
         float* position = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x3C);
         float* target = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x64);
+        SetScreen(frame);
+        if (frame == 2)
+        {
+            const float tilt = TiltOf(position, target, g_settings);
+            if (tilt == 0) return g_cameraMatrix(camera, out, flag);
+            const float keep = target[2];
+            target[2] = keep - tilt;      // for this call only
+            const uintptr_t result = g_cameraMatrix(camera, out, flag);
+            target[2] = keep;
+            return result;
+        }
         float eye[3], look[3];
         uint32_t race, sex;
         if (g_zoom > 0 && TargetKnown(position, target) && CreationRaceSex(&race, &sex)
@@ -310,12 +470,24 @@ namespace foreverui::framing
             target[0] = keep[0]; target[1] = keep[1]; target[2] = keep[2];
             return result;
         }
-        const float tilt = TiltOf(position, target, g_settings);
-        if (tilt == 0) return g_cameraMatrix(camera, out, flag);
-        const float keep = target[2];
-        target[2] = keep - tilt;          // for this call only: the camera is given back as it was
+        if (!CreationRaceSex(&race, &sex)) race = sex = 0;
+        const float tilt = TiltOf(position, target, g_settings, race, sex);
+        float turned[3] = { target[0], target[1], target[2] };
+        bool turns = false;
+        float k = 0;
+        const int i = TargetKnown(position, target) ? Find(position, &k) : -1;
+        if (i >= 0 && kScenes[i].turn != 0)
+        {
+            float view[3]; SceneView(kScenes[i], k, view);
+            for (int j = 0; j < 3; ++j) turned[j] = position[j] + view[j];
+            turns = true;
+        }
+        if (tilt == 0 && !turns) return g_cameraMatrix(camera, out, flag);
+        const float keep[3] = { target[0], target[1], target[2] };
+        target[0] = turned[0]; target[1] = turned[1];
+        target[2] = turned[2] - tilt;     // for this call only: the camera is given back as it was
         const uintptr_t result = g_cameraMatrix(camera, out, flag);
-        target[2] = keep;
+        target[0] = keep[0]; target[1] = keep[1]; target[2] = keep[2];
         return result;
     }
 }

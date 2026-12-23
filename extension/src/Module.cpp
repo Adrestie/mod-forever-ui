@@ -52,7 +52,8 @@ namespace
     {
         return function == reinterpret_cast<uintptr_t>(&foreverui::CycleCharCustomization)
             || function == reinterpret_cast<uintptr_t>(&foreverui::GetBarberShopStyleInfo)
-            || (g_framing && function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetZoom));
+            || (g_framing && (function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetZoom)
+                              || function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetDecor)));
     }
 
     void __cdecl OnValidate(uintptr_t function)
@@ -71,7 +72,11 @@ namespace
         if (Names(toc, "GlueXML.toc"))
         {
             reg("CycleCharCustomization", &foreverui::CycleCharCustomization);
-            if (g_framing) reg("ForeverUI_SetCreationZoom", &foreverui::framing::LuaSetZoom);
+            if (g_framing)
+            {
+                reg("ForeverUI_SetCreationZoom", &foreverui::framing::LuaSetZoom);
+                reg("ForeverUI_SetDecor", &foreverui::framing::LuaSetDecor);
+            }
         }
         else if (Names(toc, "FrameXML.toc"))
             reg("GetBarberShopStyleInfo", &foreverui::GetBarberShopStyleInfo);

@@ -6,3 +6,5 @@ __pycache__/
 /data/art/**/*.png
 # the extension's build files
 /extension/obj/
+# the decors archive and previews, rebuilt by decors/build_decors.py and check_framing.py
+/decors/out/

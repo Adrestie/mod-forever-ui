@@ -146,8 +146,185 @@ def build(data):
     return scenes, races
 
 
+# the creation decors of the modern game (decors/build_decors.py, Lua CREATE_DECOR): faction -> decor,
+# and the race of each faction whose validated size the decor's distance is set on, at scale 1
+DECORS = {'Alliance': ('ui_alliance', 1), 'Horde': ('ui_horde', 2)}
+# the eye turned around the character (degrees, counterclockwise from above), the character turned
+# with it: in ui_alliance a stone ledge 1.6 m in front hides the feet; 17.5 deg is the smallest turn
+# that shows every Alliance race (feet, 5, 50 and 95 % of its height) with 2 deg to spare either side
+# (decors/check_framing.py checks it)
+TURN = {'Alliance': 17.5, 'Horde': 0.0}
+FACTION = dict(Human='Alliance', Dwarf='Alliance', NightElf='Alliance', Draenei='Alliance',
+               Orc='Horde', Scourge='Horde', Tauren='Horde', BloodElf='Horde')
+FOLDER = 'Interface\\Glues\\Models\\ForeverUI\\ForeverUI_%s\\ForeverUI_%s.m2'
+
+
+# camera 0 (field of view from its track) and attachment 0 of a raw modern decor, from the client or
+# from the archive as built (decors/out)
+def _first_key(m, track, seq, size, fmt):
+    """The first key of an M2 track (interpolation, global sequence, timestamps, values) for sequence
+    seq (index; a global sequence's track has one list), or None if it has none."""
+    gseq = struct.unpack_from('<h', m, track + 2)[0]
+    nv, ov = struct.unpack_from('<II', m, track + 12)
+    i = 0 if gseq >= 0 else seq
+    if i >= nv: return None
+    n, o = struct.unpack_from('<II', m, ov + 8 * i)
+    return struct.unpack_from(fmt, m, o) if n else None
+
+
+def _stand(m):
+    """Index of the Stand sequence (animation 0), the one the glue scene plays."""
+    ns, os_ = struct.unpack_from('<II', m, 0x1C)
+    return next((i for i in range(ns) if struct.unpack_from('<H', m, os_ + 64 * i)[0] == 0), 0)
+
+
+def _bone_matrix(m, b, seq, cache):
+    """Bone b's matrix at the start of sequence seq (pivot, translation, rotation, scale, parents)."""
+    if b in cache: return cache[b]
+    nb, ob = struct.unpack_from('<II', m, 0x2C)
+    o = ob + 88 * b
+    parent = struct.unpack_from('<h', m, o + 8)[0]
+    piv = struct.unpack_from('<3f', m, o + 76)
+    tr = _first_key(m, o + 16, seq, 12, '<3f') or (0.0, 0.0, 0.0)
+    q = _first_key(m, o + 36, seq, 8, '<4h')
+    sc = _first_key(m, o + 56, seq, 12, '<3f') or (1.0, 1.0, 1.0)
+    if q:
+        x, y, z, w = [((v + 32768) if v < 0 else (v - 32767)) / 32767.0 for v in q]
+    else:
+        x, y, z, w = 0.0, 0.0, 0.0, 1.0
+    R = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+         [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+         [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+    def local(p):
+        v = [p[i] - piv[i] for i in range(3)]
+        v = [v[i] * sc[i] for i in range(3)]
+        v = [sum(R[i][j] * v[j] for j in range(3)) for i in range(3)]
+        return tuple(v[i] + piv[i] + tr[i] for i in range(3))
+    up = _bone_matrix(m, parent, seq, cache) if 0 <= parent < nb else (lambda p: p)
+    cache[b] = lambda p: up(local(p))
+    return cache[b]
+
+
+def decor_scene(c, stem):
+    """The decor's camera (position, target: base plus the first key of the Stand sequence's tracks),
+    its field of view and the character's place: attachment 0 through its bone at that time."""
+    name = FOLDER % (stem, stem)
+    if c.has(name):
+        d = c.read(name)
+    else:
+        a = mpq.Archive(os.path.join(HERE, '..', '..', 'decors', 'out', 'patch-ForeverUI-decors.MPQ'))
+        d = a.read(name); a.close()
+    m = d[8:8 + struct.unpack_from('<I', d, 4)[0]] if d[:4] == b'MD21' else d
+    seq = _stand(m)
+    oc = struct.unpack_from('<I', m, 0x114)[0]; oa = struct.unpack_from('<I', m, 0xF4)[0]
+    P0 = struct.unpack_from('<3f', m, oc + 32); T0 = struct.unpack_from('<3f', m, oc + 64)
+    dp = _first_key(m, oc + 12, seq, 36, '<3f') or (0.0, 0.0, 0.0)
+    dt = _first_key(m, oc + 44, seq, 36, '<3f') or (0.0, 0.0, 0.0)
+    P = tuple(P0[i] + dp[i] for i in range(3)); T = tuple(T0[i] + dt[i] for i in range(3))
+    keys = struct.unpack_from('<I', m, oc + 96 + 16)[0]
+    fov = struct.unpack_from('<f', m, struct.unpack_from('<I', m, keys + 4)[0])[0]
+    bone = struct.unpack_from('<H', m, oa + 4)[0]
+    A = _bone_matrix(m, bone, seq, {})(struct.unpack_from('<3f', m, oa + 8))
+    return fov, P, T, A, m
+
+
+def decors(c, cal, scenes, races):
+    """The camera moves forward, level, along the line from the decor's camera to the character's middle,
+    by the distance that gives the faction's reference race its validated height on screen at scale 1;
+    then each race gets the tilt for its validated feet and the scale for its validated height (gap
+    included), so every race keeps its place and size on screen (Maitre, 23/12/2026: the modern decors;
+    the coordinator's way: move the camera, not the character)."""
+    out_scenes, by_race = {}, {}
+    for faction, (stem, ref_id) in DECORS.items():
+        fov, P, T, A, m = decor_scene(c, stem)
+        members = [r for r in races if FACTION.get(r['scene'] if r['nom'] not in cal['decor_reel'] else cal['decor_reel'][r['nom']]) == faction]
+        ref = next(r for r in members if r['race'] == ref_id and r['sexe'] == 0)
+        mid = (A[0], A[1], A[2] + ref['sommet'] / 2)
+        u = (mid[0] - P[0], mid[1] - P[1]); n = math.hypot(*u); u = (u[0] / n, u[1] / n)
+
+        def at(a):
+            return (P[0] + a * u[0], P[1] + a * u[1], P[2]), (T[0] + a * u[0], T[1] + a * u[1], T[2])
+
+        def place(a, r, k):
+            E, Tn = at(a)
+            t = lower_for_feet_at(fov, E, Tn, (A[0], A[1], A[2] + r['pieds'] * k), r['feet'])
+            v = (fov, E, (Tn[0], Tn[1], Tn[2] - t), A)
+            pf = screen(fov, v[1], v[2], (A[0], A[1], A[2] + r['pieds'] * k))
+            pt = screen(fov, v[1], v[2], (A[0], A[1], A[2] + r['sommet'] * k))
+            return t, pf, pf + (pt - pf) * r['gap']
+
+        lo, hi = 0.0, n - 1.0
+        for _ in range(60):
+            a = (lo + hi) / 2
+            if place(a, ref, 1.0)[2] - place(a, ref, 1.0)[1] < ref['top'] - ref['feet']: lo = a
+            else: hi = a
+        a = (lo + hi) / 2
+        E, Tn = at(a)
+        t0 = lower_for_feet_at(fov, E, Tn, A, FEET)
+        v0 = (fov, E, (Tn[0], Tn[1], Tn[2] - t0), A)
+        name = 'Decor' + faction
+        out_scenes[name] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t0, v=v0, per=2 * math.dist(E, v0[2]) * math.tan(VF * fov / 2),
+                                feet=FEET, tilt=pitch(P, T) - pitch(E, v0[2]), frozen=False, move=(a * u[0], a * u[1], 0.0),
+                                distance=(math.dist(P, mid), math.dist(E, mid)), m2=m, decor=True, turn=math.radians(TURN[faction]))
+        for r in members:
+            k = 1.0
+            for _ in range(60):
+                t, pf, top = place(a, r, k)
+                k *= (r['top'] - r['feet']) / max(1e-6, top - pf)
+            t, pf, top = place(a, r, k)
+            by_race[(r['race'], r['sexe'])] = dict(scale=k, tilt=t, feet=pf, top=top, decor=name)
+    return out_scenes, by_race
+
+
+# the selection decors (Lua SELECT_DECOR): decor -> (race in heights.json, the scene the character list
+# shows that race in today); decors of races the server lacks keep their own camera
+SELECT = dict(ui_human=('Human', 'Human'), ui_orc=('Orc', 'Orc'), ui_dwarf=('Dwarf', 'Dwarf'),
+              ui_nightelf=('NightElf', 'NightElf'), ui_scourge=('Scourge', 'Scourge'), ui_tauren=('Tauren', 'Tauren'),
+              ui_gnome=('Gnome', 'Dwarf'), ui_troll=('Troll', 'Orc'), ui_goblin=('Goblin', 'Orc'),
+              ui_bloodelf=('BloodElf', 'BloodElf'), ui_draenei=('Draenei', 'Draenei'), ui_worgen=('Worgen', 'Human'),
+              ui_nightborneelf=('Nightborne', 'BloodElf'), ui_highmountaintauren=('HighmountainTauren', 'Tauren'),
+              ui_voidelf=('VoidElf', 'Human'), ui_lightforgeddraenei=('LightforgedDraenei', 'Draenei'),
+              ui_zandalari=('ZandalariTroll', 'Orc'), ui_kultiran=('KulTiran', 'Human'),
+              ui_darkirondwarf=('DarkIronDwarf', 'Dwarf'), ui_vulpera=('Vulpera', 'Orc'), ui_orcclan=('MagharOrc', 'Orc'),
+              ui_mechagnome=('Mechagnome', 'Dwarf'))
+
+
+def select_decors(c, scenes, rows):
+    """The character list: in each race's decor the eye moves forward, level, and the view tilts so the
+    race's man stands where and as tall as in the scene shown today (no scale at that screen)."""
+    out = {}
+    for stem, (nom, old) in sorted(SELECT.items()):
+        r = next(x for x in rows if x['nom'] == nom and x['sexe'] == 0)
+        o = scenes[old]
+        oP, oT, oA, ofov = o['P'], o['T'], o['A'], o['fov']
+        want = [screen(ofov, oP, oT, (oA[0], oA[1], oA[2] + r[h])) for h in ('pieds', 'sommet')]
+        fov, P, T, A, m = decor_scene(c, stem)
+        mid = (A[0], A[1], A[2] + r['sommet'] / 2)
+        u = (mid[0] - P[0], mid[1] - P[1]); n = math.hypot(*u); u = (u[0] / n, u[1] / n)
+
+        def view(a):
+            E = (P[0] + a * u[0], P[1] + a * u[1], P[2]); Tn = (T[0] + a * u[0], T[1] + a * u[1], T[2])
+            t = lower_for_feet_at(fov, E, Tn, (A[0], A[1], A[2] + r['pieds']), want[0])
+            V = (Tn[0], Tn[1], Tn[2] - t)
+            return E, V, t, [screen(fov, E, V, (A[0], A[1], A[2] + r[h])) for h in ('pieds', 'sommet')]
+
+        lo, hi = -n, n - 0.8
+        for _ in range(60):
+            a = (lo + hi) / 2
+            if view(a)[3][1] - view(a)[3][0] < want[1] - want[0]: lo = a
+            else: hi = a
+        a = (lo + hi) / 2
+        E, V, t, got = view(a)
+        out['Select_' + stem] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t, v=(fov, E, V, A), per=2 * math.dist(E, V) * math.tan(VF * fov / 2),
+                                     feet=got[0], tilt=pitch(P, T) - pitch(E, V), frozen=False, move=(a * u[0], a * u[1], 0.0),
+                                     distance=(math.dist(P, mid), math.dist(E, mid)), m2=m, decor=False, select=True,
+                                     want=want, got=got, race=nom, old=old)
+    return out
+
+
 def lower_for_feet_at(fov, P, T, A, feet):
-    lo, hi = -5.0, 5.0
+    lo, hi = -30.0, 30.0
     for _ in range(60):
         m = (lo + hi) / 2
         if screen(fov, P, (T[0], T[1], T[2] + m), A) < feet: hi = m
@@ -162,6 +339,11 @@ def pitch(P, T):
 def main():
     data = sys.argv[1] if len(sys.argv) > 1 else r'E:\World of Warcraft 335a\Data'
     scenes, races = build(data)
+    c = mpq.open_client(data, 'frFR')
+    extra, by_race = decors(c, json.load(open(os.path.join(HERE, 'calage.json'), encoding='utf-8')), scenes, races)
+    scenes.update(extra)
+    selects = select_decors(c, scenes, json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8')))
+    scenes.update(selects)
     bad = [r for r in races if not r['fixed'] and (r['top'] > 0.98 + 1e-3 or r['feet'] < 0.22)]
     if bad: sys.exit('hors cadre : %s' % [(r['nom'], r['sexe']) for r in bad])
     out = ['// Generated by extension/framing/framing_table.py from heights.json and the client\'s scenes: do not edit.',
@@ -171,29 +353,48 @@ def main():
            '    /// A scene, known by its camera\'s place (camera 0 of UI_<scene>.m2): the common descent of camera and',
            '    /// target, descent: the camera lowered (frozen scenes only); tilt: the target lowered, the camera kept; perScreen: target descent for one screen height; feet: their height on screen; frozen: validated by Maitre, no tilt ever.',
            '    /// All in the M2\'s units: the game hands them back scaled with the scene (0.41 on 23/12/2026).',
-           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; };',
+           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; float attach[3]; float tanHalf; float move[3]; bool decor; bool select; float turn; };',
            '    /// attach: where the character stands (attachment 0); tanHalf: tangent of half the vertical view angle (VF x the M2\'s).',
+           '    /// move: the eye moved forward, level (the decors of the modern game, Decor<faction>: their camera is far); decor: each race\'s own tilt (Race::tilt) instead of the scene\'s.',
            '    constexpr Scene kScenes[] = {']
     for s, v in sorted(scenes.items()):
-        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s, { %.6ff, %.6ff, %.6ff }, %.5ff },  // tilt %.1f deg' % (
-            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', *v['A'], math.tan(VF * v['fov'] / 2), v['tilt']))
-    out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen, male then female; for the zoom, at scale 1:',
+        mv = v.get('move', (0.0, 0.0, 0.0))
+        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s, { %.6ff, %.6ff, %.6ff }, %.5ff, { %.6ff, %.6ff, %.6ff }, %s, %s, %.6ff },  // tilt %.1f deg%s' % (
+            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', *v['A'], math.tan(VF * v['fov'] / 2),
+            *mv, 'true' if v.get('decor') else 'false', 'true' if v.get('select') else 'false', v.get('turn', 0.0), v['tilt'],
+            ', eye %.2f -> %.2f from the body' % v['distance'] if 'distance' in v else ''))
+    out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen (in its faction\'s decor), male then female; for the zoom, at scale 1:',
             '    /// aim, the height of the eyes above the feet; view, the height seen at full zoom (head and shoulders),',
             '    /// both through the gap measured on Maitre\'s screenshots.',
-            '    struct Race { uint32_t id; float scale[2]; float aim[2]; float view[2]; };', '    constexpr Race kRaces[] = {']
+            '    /// tilt: the target lowered in a decor scene, for the validated feet.',
+            '    struct Race { uint32_t id; float scale[2]; float aim[2]; float view[2]; float tilt[2]; };', '    constexpr Race kRaces[] = {']
     by = {}
     for r in races: by.setdefault((r['race'], r['nom']), {})[r['sexe']] = r
     for (rid, nom), v in sorted(by.items()):
         aim = [v[x]['pieds'] + (v[x]['tete'] - v[x]['pieds']) * (1 - EYES) * v[x]['gap'] for x in (0, 1)]
         view = [(v[x]['tete'] - v[x]['pieds']) * FULL_VIEW * v[x]['gap'] for x in (0, 1)]
-        out.append('        { %d, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff } },  // %s: on screen %.3f-%.3f / %.3f-%.3f' % (
-            rid, v[0]['scale'], v[1]['scale'], aim[0], aim[1], view[0], view[1], nom, v[0]['feet'], v[0]['top'], v[1]['feet'], v[1]['top']))
+        d = [by_race[(rid, x)] for x in (0, 1)]
+        out.append('        { %d, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff } },  // %s (%s): on screen %.3f-%.3f / %.3f-%.3f' % (
+            rid, d[0]['scale'], d[1]['scale'], aim[0], aim[1], view[0], view[1], d[0]['tilt'], d[1]['tilt'], nom, d[0]['decor'], d[0]['feet'], d[0]['top'], d[1]['feet'], d[1]['top']))
     out += ['    };', '}', '']
     dst = os.path.join(HERE, '..', 'src', 'FramingTable.hpp')
     open(dst, 'w', encoding='utf-8', newline='\n').write('\n'.join(out))
     for s, v in sorted(scenes.items()):
-        print('%-8s descente %.4f, cible %.3f, bascule %.1f deg, pieds %.3f%s' % (s, v['d'], v['t'], v['tilt'], v['feet'], ' (fige)' if v['frozen'] else ''))
-    for r in races: print('%-19s %d %-8s echelle %.4f ecart %.2f pieds %.3f sommet %.3f%s' % (r['nom'], r['sexe'], r['scene'], r['scale'], r['gap'], r['feet'], r['top'], ' (fige)' if r['fixed'] else ''))
+        print('%-24s descente %.4f, cible %.3f, bascule %.1f deg, pieds %.3f%s' % (s, v['d'], v['t'], v['tilt'], v['feet'], ' (fige)' if v['frozen'] else ''))
+    worst = 0
+    for r in races:
+        d = by_race[(r['race'], r['sexe'])]
+        worst = max(worst, abs(d['feet'] - r['feet']), abs(d['top'] - r['top']))
+        print('%-19s %d %-13s echelle %.4f (avant %.4f) bascule %.3f pieds %.3f sommet %.3f (valides %.3f %.3f)' % (
+            r['nom'], r['sexe'], d['decor'], d['scale'], r['scale'], d['tilt'], d['feet'], d['top'], r['feet'], r['top']))
+    for s, v in sorted(extra.items()):
+        print('%s : oeil avance de %.2f (%.2f -> %.2f du milieu du corps)' % (s, math.hypot(*v['move'][:2]), *v['distance']))
+    for s_, v in sorted(selects.items()):
+        worst = max(worst, abs(v['got'][0] - v['want'][0]), abs(v['got'][1] - v['want'][1]))
+        print('%-32s %-18s (comme %-8s) oeil %.2f -> %.2f, pieds %.3f sommet %.3f (aujourd\'hui %.3f %.3f)' % (
+            s_, v['race'], v['old'], *v['distance'], *v['got'], *v['want']))
+    if worst > 0.005: sys.exit('ecart de cadrage %.4f > 0.005' % worst)
+    print('ecart maximal pieds / sommet avec le cadrage valide : %.5f' % worst)
     print('44 cas ->', os.path.normpath(dst))
 
 

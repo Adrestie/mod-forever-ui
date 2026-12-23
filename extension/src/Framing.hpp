@@ -92,8 +92,22 @@ namespace foreverui::framing
     /// at any scale): frozen scenes only; 0 for anything else.
     float DescentOf(uint32_t id, const float* out, const Settings& settings);
     /// The target's descent (the tilt) for a camera at position and target (a known scene's, at the
-    /// same scale, not frozen), with these settings; 0 for anything else.
-    float TiltOf(const float* position, const float* target, const Settings& settings);
+    /// same scale, not frozen), with these settings; in a decor scene, race and sex's own; 0 for anything else.
+    float TiltOf(const float* position, const float* target, const Settings& settings, uint32_t race = 0, uint32_t sex = 0);
+    /// The whole move of the camera's position (property 7) whose value is out: a decor's eye moved
+    /// forward (Scene::move), a frozen scene's descent; false (and 0) for anything else.
+    bool MoveOf(uint32_t id, const float* out, const Settings& settings, float* move);
+    /// The turn (radians) of the scene whose camera is at position, 0 for anything else; the creation
+    /// character is turned by the last one seen (CurrentTurn).
+    float TurnOf(const float* position);
+    float CurrentTurn();
+    /// The screen whose camera is read: 1 creation, 2 the character list (SetCharSelectModelFrame:
+    /// [0xB6B1FC], camera at +0x2A4). Each screen sees only its own scenes (Scene::select).
+    void SetScreen(int screen);
+    /// The list decor shown (its stem, "ui_goblin"; null or unknown: none): decors that share one
+    /// camera are told apart by it. Lua: ForeverUI_SetDecor(stem), called by the interface.
+    void SetDecor(const char* stem);
+    int __cdecl LuaSetDecor(void* L);
     /// True when position and target are a known scene's camera at the same scale.
     bool TargetKnown(const float* position, const float* target);
 
