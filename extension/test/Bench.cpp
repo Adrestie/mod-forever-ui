@@ -17,17 +17,23 @@
 //
 //   bench.exe extension <Wow.exe>   the extension's functions over the original code
 //   bench.exe patch     <Wow.exe>   the functions of a Wow.exe patched by ForeverUIPatcher
+//   bench.exe framing   <Wow.exe>   the creation screen's framing (Framing.hpp) over the original code:
+//                                   every case checks itself, the last line counts the failures
 //
 // The image is mapped at its own address (0x400000; this program lives at 0x20000000), the
 // Lua calls and the routines around the two functions are sent to fakes (a jump written at
 // their entry), the game data they read is filled in, and every case prints what the call
 // handed back. The two outputs must be the same.
 
+#include "../src/Framing.hpp"
+#include "../src/FramingTable.hpp"
 #include "../src/Functions.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -226,6 +232,111 @@ namespace
         *reinterpret_cast<int*>(0x00AD3238) = int(g_rows.size());
         *reinterpret_cast<const Row**>(0x00AD324C) = g_rows.data();
     }
+
+    // --- the framing -----------------------------------------------------------------------------------
+    struct TransformCall { void* model; float position[3]; float facing, scale; };
+    std::vector<TransformCall> g_transforms;
+    struct FakeModel
+    {
+        static void __fastcall Transform(void* model, void*, const float* position, float facing, float scale)
+        { g_transforms.push_back({ model, { position[0], position[1], position[2] }, facing, scale }); }
+    };
+    int g_fail = 0, g_pass = 0;
+    void Check(bool ok, const char* what)
+    {
+        if (ok) ++g_pass; else { ++g_fail; printf("FAIL %s\n", what); }
+    }
+
+    int Framing()
+    {
+        using namespace foreverui::framing;
+        const char* which = "";
+        Check(OriginalsUnchanged(&which), "originals unchanged in this Wow.exe");
+        // a byte changed in each function: the framing stays out
+        for (uintptr_t at : { kSetFacing + 0x2C, kCameraProperty + 0x0E, kModelTransform + 0x03 })
+        {
+            uint8_t* p = reinterpret_cast<uint8_t*>(at);
+            const uint8_t keep = *p; *p ^= 0xFF;
+            char what[96]; snprintf(what, sizeof what, "a changed byte at 0x%X is seen", unsigned(at));
+            Check(!OriginalsUnchanged(&which), what);
+            *p = keep;
+        }
+        Jump(kModelTransform, reinterpret_cast<const void*>(&FakeModel::Transform));
+        g_setFacing = reinterpret_cast<SetFacingFn>(kSetFacing);          // the original as the next link
+        g_cameraProperty = reinterpret_cast<CameraPropertyFn>(kCameraProperty);
+
+        // the scale: every race and sex of the table, then races and sexes outside it
+        alignas(16) static uint8_t creation[0x40], model[0x10];
+        *reinterpret_cast<uint8_t**>(0x00B6B1A0) = creation;
+        *reinterpret_cast<uint8_t**>(creation + 0x38) = model;
+        char what[160];
+        auto facingCase = [&](uint32_t race, uint32_t sex, float want)
+        {
+            *reinterpret_cast<uint32_t*>(creation + 0x18) = race;
+            *reinterpret_cast<uint32_t*>(creation + 0x1C) = sex;
+            g_transforms.clear();
+            SetFacing(0.75f);
+            const bool stored = *reinterpret_cast<float*>(0x00B6B188) == 0.75f;
+            const bool first = !g_transforms.empty() && g_transforms[0].model == model && g_transforms[0].scale == 1.0f && g_transforms[0].facing == 0.75f;
+            const bool second = want > 0
+                ? g_transforms.size() == 2 && g_transforms[1].model == model && g_transforms[1].scale == want && g_transforms[1].facing == 0.75f
+                  && g_transforms[1].position[0] == 0 && g_transforms[1].position[1] == 0 && g_transforms[1].position[2] == 0
+                : g_transforms.size() == 1;
+            snprintf(what, sizeof what, "scale race %u sex %u -> %g (calls %zu)", race, sex, want, g_transforms.size());
+            Check(stored && first && second, what);
+            printf("scale race %2u sex %u -> %s\n", race, sex, want > 0 ? std::to_string(want).c_str() : "unchanged");
+        };
+        int known = 0;
+        for (const Race& r : kRaces)
+            for (uint32_t sex : { 0u, 1u }) { facingCase(r.id, sex, r.scale[sex]); ++known; }
+        Check(known == 44, "44 cases in the table");
+        for (uint32_t race : { 0u, 12u, 21u, 32u, 51u, 53u, 99u, 0xFFFFFFFFu }) facingCase(race, 0, 0);
+        for (uint32_t sex : { 2u, 3u, 0xFFFFFFFFu }) facingCase(1, sex, 0);
+        *reinterpret_cast<uint8_t**>(creation + 0x38) = nullptr;   // no model: the original sets nothing, nor do we
+        g_transforms.clear(); SetFacing(0.5f);
+        Check(g_transforms.empty(), "no model: no transform");
+
+        // the view: a camera object whose properties hold the values the frame reads
+        struct Property { void* vtable; uint8_t pad[8]; uint8_t type, flags; uint8_t pad2[14]; float value[3]; };
+        static_assert(offsetof(Property, type) == 0x0C && offsetof(Property, value) == 0x1C);
+        static Property props[10];
+        static void* table[10];
+        alignas(16) static uint8_t camera[0x20], other[0x20], frame[0x400];
+        for (int i = 0; i < 10; ++i) { props[i] = {}; props[i].type = 3; table[i] = &props[i]; }
+        for (uint8_t* c : { camera, other })
+        {
+            *reinterpret_cast<uint32_t*>(c + 0xC) = 10;
+            *reinterpret_cast<void***>(c + 0x10) = table;
+        }
+        *reinterpret_cast<uint8_t**>(frame + 0x2A4) = camera;
+        auto viewCase = [&](const char* label, void* object, uint32_t id, const float* value, float want, bool frameSet)
+        {
+            *reinterpret_cast<uint8_t**>(0x00B6B184) = frameSet ? frame : nullptr;
+            memcpy(props[id].value, value, sizeof props[id].value);
+            float out[3] = { -1, -1, -1 };
+            const uintptr_t expect = reinterpret_cast<CameraPropertyFn>(kCameraProperty)(object, id, out);
+            float plain[3]; memcpy(plain, out, sizeof plain);
+            out[0] = out[1] = out[2] = -1;
+            const uintptr_t got = CameraProperty(object, id, out);
+            const bool ok = got == expect && out[0] == plain[0] && out[1] == plain[1] && std::fabs(out[2] - (plain[2] - want)) < 1e-5f;
+            snprintf(what, sizeof what, "%s id %u: z %g -> %g, want -%g", label, id, plain[2], out[2], want);
+            Check(ok, what);
+            printf("view %-30s id %u z %.4f -> %.4f\n", label, id, plain[2], out[2]);
+        };
+        for (const Scene& s : kScenes)
+        {
+            viewCase(s.name, camera, 7, s.camera, s.descent, true);
+            viewCase(s.name, camera, 8, s.target, s.descent + s.targetDescent, true);
+            viewCase("other camera", other, 7, s.camera, 0, true);
+            viewCase("no creation frame", camera, 7, s.camera, 0, false);
+            viewCase("property 9", camera, 9, s.camera, 0, true);
+            viewCase("target as position", camera, 7, s.target, 0, true);
+            const float moved[3] = { s.camera[0] + 0.5f, s.camera[1], s.camera[2] };
+            viewCase("unknown place", camera, 7, moved, 0, true);
+        }
+        printf("%d checks passed, %d failed\n", g_pass, g_fail);
+        return g_fail ? 1 : 0;
+    }
 }
 
 int main(int argc, char** argv)
@@ -235,6 +346,11 @@ int main(int argc, char** argv)
     if (argc < 3) { printf("bench.exe extension|patch <Wow.exe>\n"); return 2; }
     const bool patch = strcmp(argv[1], "patch") == 0;
     if (!Map(argv[2])) { printf("cannot read %s\n", argv[2]); return 2; }
+    if (strcmp(argv[1], "framing") == 0)
+    {
+        setvbuf(stdout, nullptr, _IONBF, 0);
+        return Framing();
+    }
     const char* which = "";
     const bool original = foreverui::OriginalsUnchanged(&which);
     fprintf(stderr, "originals unchanged: %s %s\n", original ? "yes" : "no", original ? "" : which);

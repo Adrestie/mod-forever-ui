@@ -1,0 +1,354 @@
+[
+ {
+  "race": 1,
+  "sexe": 0,
+  "nom": "Human",
+  "pieds": 0.0,
+  "tete": 2.024,
+  "sommet": 2.024
+ },
+ {
+  "race": 1,
+  "sexe": 1,
+  "nom": "Human",
+  "pieds": -0.007,
+  "tete": 1.879,
+  "sommet": 1.887
+ },
+ {
+  "race": 2,
+  "sexe": 0,
+  "nom": "Orc",
+  "pieds": -0.012,
+  "tete": 2.075,
+  "sommet": 2.08
+ },
+ {
+  "race": 2,
+  "sexe": 1,
+  "nom": "Orc",
+  "pieds": -0.006,
+  "tete": 2.007,
+  "sommet": 2.16
+ },
+ {
+  "race": 3,
+  "sexe": 0,
+  "nom": "Dwarf",
+  "pieds": -0.011,
+  "tete": 1.516,
+  "sommet": 1.516
+ },
+ {
+  "race": 3,
+  "sexe": 1,
+  "nom": "Dwarf",
+  "pieds": -0.003,
+  "tete": 1.487,
+  "sommet": 1.499
+ },
+ {
+  "race": 4,
+  "sexe": 0,
+  "nom": "NightElf",
+  "pieds": -0.007,
+  "tete": 2.374,
+  "sommet": 2.407
+ },
+ {
+  "race": 4,
+  "sexe": 1,
+  "nom": "NightElf",
+  "pieds": -0.002,
+  "tete": 2.237,
+  "sommet": 2.259
+ },
+ {
+  "race": 5,
+  "sexe": 0,
+  "nom": "Scourge",
+  "pieds": -0.0,
+  "tete": 1.755,
+  "sommet": 1.755
+ },
+ {
+  "race": 5,
+  "sexe": 1,
+  "nom": "Scourge",
+  "pieds": -0.003,
+  "tete": 1.795,
+  "sommet": 1.864
+ },
+ {
+  "race": 6,
+  "sexe": 0,
+  "nom": "Tauren",
+  "pieds": -0.005,
+  "tete": 4.09,
+  "sommet": 4.09
+ },
+ {
+  "race": 6,
+  "sexe": 1,
+  "nom": "Tauren",
+  "pieds": -0.009,
+  "tete": 3.445,
+  "sommet": 3.445
+ },
+ {
+  "race": 7,
+  "sexe": 0,
+  "nom": "Gnome",
+  "pieds": -0.002,
+  "tete": 1.304,
+  "sommet": 1.304
+ },
+ {
+  "race": 7,
+  "sexe": 1,
+  "nom": "Gnome",
+  "pieds": -0.001,
+  "tete": 1.252,
+  "sommet": 1.533
+ },
+ {
+  "race": 8,
+  "sexe": 0,
+  "nom": "Troll",
+  "pieds": -0.002,
+  "tete": 2.178,
+  "sommet": 2.325
+ },
+ {
+  "race": 8,
+  "sexe": 1,
+  "nom": "Troll",
+  "pieds": -0.014,
+  "tete": 2.355,
+  "sommet": 2.355
+ },
+ {
+  "race": 9,
+  "sexe": 0,
+  "nom": "Goblin",
+  "pieds": -0.004,
+  "tete": 1.21,
+  "sommet": 1.367
+ },
+ {
+  "race": 9,
+  "sexe": 1,
+  "nom": "Goblin",
+  "pieds": -0.002,
+  "tete": 1.313,
+  "sommet": 1.358
+ },
+ {
+  "race": 10,
+  "sexe": 0,
+  "nom": "BloodElf",
+  "pieds": -0.0,
+  "tete": 2.037,
+  "sommet": 2.16
+ },
+ {
+  "race": 10,
+  "sexe": 1,
+  "nom": "BloodElf",
+  "pieds": -0.004,
+  "tete": 1.889,
+  "sommet": 1.963
+ },
+ {
+  "race": 11,
+  "sexe": 0,
+  "nom": "Draenei",
+  "pieds": -0.001,
+  "tete": 2.438,
+  "sommet": 2.488
+ },
+ {
+  "race": 11,
+  "sexe": 1,
+  "nom": "Draenei",
+  "pieds": 0.001,
+  "tete": 2.315,
+  "sommet": 2.334
+ },
+ {
+  "race": 22,
+  "sexe": 0,
+  "nom": "Worgen",
+  "pieds": -0.019,
+  "tete": 2.445,
+  "sommet": 2.445
+ },
+ {
+  "race": 22,
+  "sexe": 1,
+  "nom": "Worgen",
+  "pieds": 0.0,
+  "tete": 2.441,
+  "sommet": 2.441
+ },
+ {
+  "race": 23,
+  "sexe": 0,
+  "nom": "Vulpera",
+  "pieds": -0.009,
+  "tete": 1.223,
+  "sommet": 1.39
+ },
+ {
+  "race": 23,
+  "sexe": 1,
+  "nom": "Vulpera",
+  "pieds": -0.003,
+  "tete": 1.22,
+  "sommet": 1.465
+ },
+ {
+  "race": 24,
+  "sexe": 0,
+  "nom": "MagharOrc",
+  "pieds": -0.012,
+  "tete": 2.075,
+  "sommet": 2.08
+ },
+ {
+  "race": 24,
+  "sexe": 1,
+  "nom": "MagharOrc",
+  "pieds": -0.006,
+  "tete": 2.007,
+  "sommet": 2.289
+ },
+ {
+  "race": 25,
+  "sexe": 0,
+  "nom": "DarkIronDwarf",
+  "pieds": -0.011,
+  "tete": 1.516,
+  "sommet": 1.516
+ },
+ {
+  "race": 25,
+  "sexe": 1,
+  "nom": "DarkIronDwarf",
+  "pieds": -0.003,
+  "tete": 1.487,
+  "sommet": 1.557
+ },
+ {
+  "race": 26,
+  "sexe": 0,
+  "nom": "Mechagnome",
+  "pieds": -0.0,
+  "tete": 1.304,
+  "sommet": 1.304
+ },
+ {
+  "race": 26,
+  "sexe": 1,
+  "nom": "Mechagnome",
+  "pieds": -0.0,
+  "tete": 1.252,
+  "sommet": 1.357
+ },
+ {
+  "race": 27,
+  "sexe": 0,
+  "nom": "Nightborne",
+  "pieds": -0.007,
+  "tete": 2.407,
+  "sommet": 2.498
+ },
+ {
+  "race": 27,
+  "sexe": 1,
+  "nom": "Nightborne",
+  "pieds": -0.005,
+  "tete": 2.22,
+  "sommet": 2.276
+ },
+ {
+  "race": 28,
+  "sexe": 0,
+  "nom": "HighmountainTauren",
+  "pieds": -0.005,
+  "tete": 4.09,
+  "sommet": 4.631
+ },
+ {
+  "race": 28,
+  "sexe": 1,
+  "nom": "HighmountainTauren",
+  "pieds": -0.009,
+  "tete": 3.445,
+  "sommet": 3.543
+ },
+ {
+  "race": 29,
+  "sexe": 0,
+  "nom": "VoidElf",
+  "pieds": -0.0,
+  "tete": 2.037,
+  "sommet": 2.16
+ },
+ {
+  "race": 29,
+  "sexe": 1,
+  "nom": "VoidElf",
+  "pieds": -0.004,
+  "tete": 1.889,
+  "sommet": 1.963
+ },
+ {
+  "race": 30,
+  "sexe": 0,
+  "nom": "LightforgedDraenei",
+  "pieds": -0.001,
+  "tete": 2.438,
+  "sommet": 2.546
+ },
+ {
+  "race": 30,
+  "sexe": 1,
+  "nom": "LightforgedDraenei",
+  "pieds": 0.001,
+  "tete": 2.315,
+  "sommet": 2.354
+ },
+ {
+  "race": 31,
+  "sexe": 0,
+  "nom": "ZandalariTroll",
+  "pieds": -0.013,
+  "tete": 2.722,
+  "sommet": 2.888
+ },
+ {
+  "race": 31,
+  "sexe": 1,
+  "nom": "ZandalariTroll",
+  "pieds": -0.016,
+  "tete": 2.694,
+  "sommet": 2.745
+ },
+ {
+  "race": 52,
+  "sexe": 0,
+  "nom": "KulTiran",
+  "pieds": -0.003,
+  "tete": 2.524,
+  "sommet": 2.524
+ },
+ {
+  "race": 52,
+  "sexe": 1,
+  "nom": "KulTiran",
+  "pieds": -0.01,
+  "tete": 2.388,
+  "sommet": 2.412
+ }
+]

@@ -9,6 +9,8 @@ A [WarcraftXL](https://github.com/WarcraftXL/core) extension for client 3.3.5a (
 | `CycleCharCustomization(setting, offset [, n])` | returns nothing | the setting's index once changed (an offset of 0 changes nothing); with `n`, also the name of choice `n` (skin, hair style, facial hair) or nil |
 | `GetBarberShopStyleInfo(setting [, n])` | name, description, cost, is current | the same four, then the index of the current choice, and for the skin the face index; with `n`, only the name of choice `n` or nil |
 
+It also frames the character creation screen (Maitre, 23/12/2026): each race and sex at a size that grows with its measured height, its feet above the class bar and its head under the top of the screen. See `src/Framing.hpp`; the values (`src/FramingTable.hpp`) are written by `framing/framing_table.py` from `framing/heights.json` and the client's scenes. A race or sex outside the table, an unknown scene, or code that is not the original leaves the framing as the game has it.
+
 Names come from `BarberShopStyle.dbc`, in the client's language, for every race the client knows. Called as before, both functions give the original values first, unchanged.
 
 ## How it works
@@ -28,4 +30,4 @@ Uninstall: game closed, remove the folder.
 ## Build and check
 
 - `build.bat` (Visual Studio 2022 Build Tools, x86) builds `wxl-forever-ui.dll` and `obj\bench.exe`.
-- `obj\bench.exe extension <Wow.exe>` runs the extension's functions over the real code of an unchanged `Wow.exe`, outside the game: the Lua calls and the routines around them are sent to fakes. `obj\bench.exe patch <patched Wow.exe>` runs the patched functions the same way. The two outputs (4232 cases: every setting, offset and choice, barber open or closed, skin allowed or not, with and without an appearance) must be identical.
+- `obj\bench.exe extension <Wow.exe>` runs the extension's functions over the real code of an unchanged `Wow.exe`, outside the game: the Lua calls and the routines around them are sent to fakes. `obj\bench.exe patch <patched Wow.exe>` runs the patched functions the same way. The two outputs (4232 cases: every setting, offset and choice, barber open or closed, skin allowed or not, with and without an appearance) must be identical. `obj\bench.exe framing <Wow.exe>` checks the framing over the real code: the scale of the 44 races and sexes of the table, races and sexes outside it, no model, a changed byte in each hooked function, and the view per scene (only the creation frame's camera, only properties 7 and 8, only at a known scene's place).

@@ -24,6 +24,7 @@
 //   * the check of script callbacks (0x86B5A0), which refuses any function outside Wow.exe: ours
 //     pass, every other pointer goes on to the next link.
 
+#include "Framing.hpp"
 #include "Functions.hpp"
 #include "wxl/PluginApi.h"
 
@@ -71,6 +72,33 @@ namespace
             reg("GetBarberShopStyleInfo", &foreverui::GetBarberShopStyleInfo);
         return g_load(toc, addOn, md5, status);
     }
+
+    /// The creation screen's framing (Framing.hpp), on its own: the two functions do not depend on it.
+    void AttachFraming(const WXL_Api* api)
+    {
+        const char* which = nullptr;
+        if (!foreverui::framing::OriginalsUnchanged(&which))
+        {
+            api->Log(WXL_LOG_WARN, kName, "framing not active: %s is not the original code", which);
+            return;
+        }
+        if (!api->HookAttach("ForeverUI.CreationFacing", foreverui::framing::kSetFacing,
+                             reinterpret_cast<void*>(&foreverui::framing::SetFacing),
+                             reinterpret_cast<void**>(&foreverui::framing::g_setFacing), WXL_HOOK_DEFAULT_PRIORITY))
+        {
+            api->Log(WXL_LOG_ERROR, kName, "framing not active: the creation facing could not be hooked");
+            return;
+        }
+        if (!api->HookAttach("ForeverUI.CameraProperty", foreverui::framing::kCameraProperty,
+                             reinterpret_cast<void*>(&foreverui::framing::CameraProperty),
+                             reinterpret_cast<void**>(&foreverui::framing::g_cameraProperty), WXL_HOOK_DEFAULT_PRIORITY))
+        {
+            // the scale alone: the characters fit the screen, their feet may stay behind the class frame
+            api->Log(WXL_LOG_ERROR, kName, "framing: the camera property could not be hooked, scale only");
+            return;
+        }
+        api->Log(WXL_LOG_INFO, kName, "framing ready: creation scale per race and sex, view lowered per scene");
+    }
 }
 
 extern "C" __declspec(dllexport) const WXL_PluginInfo* __cdecl WXL_Query(void)
@@ -87,6 +115,7 @@ extern "C" __declspec(dllexport) int __cdecl WXL_Load(const WXL_Api* api)
         api->Log(WXL_LOG_ERROR, kName, "not active: WarcraftXL too old (no HookAttach)");
         return 1;
     }
+    AttachFraming(api);
     const char* which = nullptr;
     if (!foreverui::OriginalsUnchanged(&which))
     {
