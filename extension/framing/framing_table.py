@@ -311,6 +311,15 @@ SELECT_TURN = dict(ui_worgen=-16.0)
 SELECT_FEET = dict(ui_lightforgeddraenei=0.162)
 
 
+def attach_scale(m):
+    """The scale attachment 0's bone gives what hangs on it, at the start of the Stand sequence."""
+    oa = struct.unpack_from('<I', m, 0xF4)[0]
+    bone = struct.unpack_from('<H', m, oa + 4)[0]
+    p = struct.unpack_from('<3f', m, oa + 8)
+    M = _bone_matrix(m, bone, _stand(m), {})
+    return math.dist(M(p), M((p[0], p[1], p[2] + 1.0)))
+
+
 def select_decors(c, scenes, rows):
     """The character list: in each race's decor the eye moves forward, level, and the view tilts so the
     race's man stands where and as tall as in the scene shown today (no scale at that screen)."""
@@ -341,10 +350,14 @@ def select_decors(c, scenes, rows):
         cap = SELECT_ADVANCE.get(stem)
         if cap is not None and abs(a) > abs(cap): a = cap
         E, V, t, got = view(a)
+        # the game hangs the list's character on the decor's attachment 0, so it takes that bone's scale too
+        # (2.0 in the mechagnome's and vulpera's decors, 0.65 in the void elf's: Maitre's captures of
+        # 23/12/2026 10:44-10:55 measured it); the extension's size undoes it
+        bone = attach_scale(m)
         out['Select_' + stem] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t, v=(fov, E, V, A), per=2 * math.dist(E, V) * math.tan(VF * fov / 2),
                                      feet=got[0], tilt=pitch(P, T) - pitch(E, V), frozen=False, move=(a * u[0], a * u[1], 0.0),
                                      distance=(math.dist(P, mid), math.dist(E, mid)), m2=m, decor=False, select=True,
-                                     want=want, got=got, race=nom, old=old, capped=cap is not None, size=size,
+                                     want=want, got=got, race=nom, old=old, capped=cap is not None, size=size / bone, bone=bone,
                                      turn=math.radians(SELECT_TURN.get(stem, 0.0)), lowered=stem in SELECT_FEET)
     return out
 

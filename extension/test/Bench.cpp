@@ -416,7 +416,7 @@ namespace
                 const std::string name = what;
                 Check(s.frozen ? s.tilt == 0 : s.descent == 0 && (s.select || s.tilt > 0), "frozen: descent only; others: tilt only");
                 Check(s.turn == 0 || s.decor || s.select, "only a decor turns");
-                Check(s.size == 1.0f || (s.select && s.size > 1.0f && s.size <= 1.3f), "a list decor's size: 1 to 1.3");
+                Check(s.size == 1.0f || (s.select && s.size >= 0.45f && s.size <= 2.2f), "a list decor's size (its attachment bone undone, 1.3 at most kept): 0.45 to 2.2");
                 // the eye: moved, then turned around the character (computed here on its own)
                 float mv[3] = { k * s.move[0], k * s.move[1], k * s.move[2] };
                 if (s.turn != 0)
@@ -549,9 +549,9 @@ namespace
                 Check(g_transforms.size() == 2 && g_transforms[0].scale == 1.0f, "list: the game's own placing first");
                 g_transforms.clear(); SetDecor("ui_kultiran"); draw(); placed("same decor named again", 0, 0, 0);
                 g_transforms.clear(); SetDecor("ui_worgen"); placed("turned decor named", 0, 0, 0);
-                g_transforms.clear(); draw(); placed("turned decor drawn", 0.3f + wor->turn, 1.0f, 1);
-                g_transforms.clear(); SetDecor("ui_human"); draw(); placed("plain decor after ours: the game's size again", 0.3f, 1.0f, 1);
-                g_transforms.clear(); SetDecor("ui_dwarf"); draw(); placed("plain after plain: nothing", 0, 0, 0);
+                g_transforms.clear(); draw(); placed("turned decor drawn", 0.3f + wor->turn, wor->size, 1);
+                g_transforms.clear(); SetDecor("ui_gnome"); draw(); placed("plain decor after ours: the game's size again", 0.3f, 1.0f, 1);
+                g_transforms.clear(); SetDecor("ui_orcclan"); draw(); placed("plain after plain: nothing", 0, 0, 0);
                 g_transforms.clear(); SelectFacing(0.3f); placed("plain decor facing: the game's only", 0.3f, 1.0f, 1);
                 *reinterpret_cast<uint8_t**>(object + 0x38) = nullptr;   // the character has no model yet
                 g_transforms.clear(); SetDecor("ui_kultiran"); draw(); SelectFacing(0.3f);
@@ -561,7 +561,7 @@ namespace
                 g_transforms.clear(); SetDecor("ui_worgen"); draw();
                 Check(g_transforms.empty(), "list: index past the list, nothing placed");
                 *reinterpret_cast<uint32_t*>(0x00AC436C) = 1;
-                Check(kul->size > 1.0f && wor->turn != 0, "Kul Tiran larger, worgen turned");
+                Check(kul->size != 1.0f && wor->turn != 0, "Kul Tiran resized, worgen turned");
                 // The game's order (0x4E3CD0, then the interface): a character is chosen, the game places it
                 // with 0x4E2E70(0) under the decor still named, then the interface names its decor; the next
                 // drawing must show it at its decor's size and turn, as 1eae447b placed it at SetDecor (same
