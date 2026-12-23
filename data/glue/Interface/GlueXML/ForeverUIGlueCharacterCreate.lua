@@ -1340,9 +1340,18 @@ leftTooltip(randomAppearance, TEXT.RANDOMIZE_APPEARANCE)
 local dressButton = CreateFrame("Button", "ForeverUICharacterCreateDressButton", container)
 G.SquareIconButton(dressButton, "charactercreate-icon-customize-torso", 26, "OVERLAY")
 dressButton:SetPoint("TOPLEFT", randomAppearance, "TOPRIGHT", -5, 0)
-dressButton.mark = dressButton:CreateTexture(nil, "OVERLAY")
+-- The eye (equipment hidden) in front of the torso, centered on it, moving with it when pressed:
+-- the torso is OVERLAY over the button's ARTWORK art, so the eye is on a child frame, whose
+-- textures draw over all of the button's (Maitre, 23/12/2026 08:38: the eye was behind, low right)
+dressButton.markFrame = CreateFrame("Frame", nil, dressButton)
+dressButton.markFrame:SetAllPoints(dressButton)
+dressButton.markFrame:SetFrameLevel(dressButton:GetFrameLevel() + 1)
+dressButton.markFrame:EnableMouse(false)
+dressButton.mark = dressButton.markFrame:CreateTexture(nil, "OVERLAY")
 G.PlaceAtlas(dressButton.mark, "transmog-icon-hidden", true)
-dressButton.mark:SetPoint("BOTTOMRIGHT", dressButton, "BOTTOMRIGHT", -8, 8)
+dressButton.mark:SetWidth(22)
+dressButton.mark:SetHeight(18)
+dressButton.mark:SetPoint("CENTER", dressButton.foreverIcon, "CENTER")
 dressButton.mark:Hide()
 local function dressed()
 	return not dressButton.undressed
@@ -1512,6 +1521,59 @@ local function makeRow(i)
 end
 for i = 1, 5 do
 	makeRow(i)
+end
+
+-- The name in the box whole (Maitre, 23/12/2026 08:38: « Pendentif en j… »): the font smaller just
+-- enough, down to boxMin; then on two lines (cut at the space that gives the shortest lines), from
+-- boxTwoLines down to boxMin; past that the client cuts it with dots and the box's tooltip gives it whole
+-- (fields of settings: this file is at Lua 5.1's 200 locals)
+settings.boxMin, settings.boxTwoLines = 9, 11
+settings.boxMeasure = settings:CreateFontString(nil, "OVERLAY")
+settings.boxMeasure:SetAlpha(0)
+function settings.fitBox(row, text)
+	local m = settings.boxMeasure
+	local file, base, flags = G.Font("GameFontNormal"):GetFont()
+	local room = (row.cell:GetWidth() or 122) - 26
+	local function fits(t, size)
+		m:SetFont(file, size, flags)
+		m:SetText(t)
+		return (m:GetStringWidth() or 0) <= room
+	end
+	local function place(t, size, lines)
+		row.text:SetFont(file, size, flags)
+		row.text:SetHeight(lines == 2 and 25 or 20)
+		row.text:SetText(t)
+	end
+	row.fullName = nil
+	local size = base
+	while size >= settings.boxMin do
+		if fits(text, size) then
+			return place(text, size, 1)
+		end
+		size = size - 0.5
+	end
+	-- two lines: the cut whose longer line is the shortest
+	local best, bestWide
+	for at in string.gmatch(text, "() ") do
+		local t = string.sub(text, 1, at - 1) .. "\n" .. string.sub(text, at + 1)
+		m:SetFont(file, settings.boxMin, flags)
+		m:SetText(t)
+		local w = m:GetStringWidth() or 0
+		if not bestWide or w < bestWide then
+			best, bestWide = t, w
+		end
+	end
+	if best then
+		size = math.min(base, settings.boxTwoLines)
+		while size >= settings.boxMin do
+			if fits(best, size) then
+				return place(best, size, 2)
+			end
+			size = size - 0.5
+		end
+	end
+	row.fullName = text
+	place(text, settings.boxMin, 1)
 end
 
 -- ------------------------------------------------------------ Mode 2: choices
@@ -1799,13 +1861,14 @@ end
 -- the box's scale, TOPRIGHT on its BOTTOMRIGHT. Vertical grid: 1 column up to 10 choices,
 -- 2 up to 24, 3 up to 36, 4 beyond, more if the list would come within 100 of the bottom.
 -- Entries are 20 high (DarkMenuElement: details 14 from the edge, 116 wide on one column,
--- 42 on several, 108 with names, plus 14); SelectionName right of the number, capped to the
--- entry width minus 2 and the number. Hover: common-dropdown-customize-mouseover at 0.15 and
+-- 42 on several, 108 with names, plus 14; wider for the longest name); SelectionName right of the number, whole (not
+-- capped as in camelot). Hover: common-dropdown-customize-mouseover at 0.15 and
 -- a preview on the character; current choice gold, others gray; a click selects and closes.
 local menu = CreateFrame("Frame", "ForeverUICharacterCreateChoiceMenu", character)
 menu:SetFrameStrata("FULLSCREEN_DIALOG")
 menu:SetFrameLevel(20)
-menu:SetScale(1.55)
+menu.normalScale = 1.55   -- (a field: this file is at Lua 5.1's 200 locals)
+menu:SetScale(menu.normalScale)
 menu:EnableMouse(true)
 menu:Hide()
 local menuBackground = G.StretchedAtlas(menu, "common-dropdown-c-bg", "BACKGROUND")
@@ -1961,6 +2024,7 @@ local function openMenu(row)
 	-- compactionMargin: the list's top is the box's bottom; a box low on the screen opens its
 	-- list upward when there is more room above, so the list stays on the screen
 	local up = false
+	local maxRows = math.huge
 	local top, high = row.cell:GetBottom(), row.cell:GetTop()
 	if top then
 		local maxValue = math.max(1, math.floor((top - 100) / 20))
@@ -1973,6 +2037,7 @@ local function openMenu(row)
 			columns = math.ceil(n / maxValue)
 			rowLines = math.ceil(n / columns)
 		end
+		maxRows = maxValue
 	end
 	-- AdjustWidth: on several columns, number (25) + ColorSwatch2 (36) + 18 when choices have
 	-- a color, 42 otherwise
@@ -1989,7 +2054,34 @@ local function openMenu(row)
 	if columns > 1 then
 		details = (colors and (25 + 36 + 18)) or (anyNamed and 108) or 42
 	end
+	-- Deviation (Maitre, 23/12/2026 08:38: names cut and past the frame): the entries are as wide as
+	-- the longest name, number and margins included, on every column
+	local longest = 0
+	for k = 1, n do
+		if names[k] then
+			measure:SetText(names[k])
+			longest = math.max(longest, measure:GetStringWidth() or 0)
+		end
+	end
+	if anyNamed then
+		details = math.max(details, 25 + math.ceil(longest) + 2)
+	end
 	local width = 14 + details + 14
+	-- The list grows to the left from the box's right edge and stays on the screen (its background
+	-- reaches 17 beyond it): fewer columns while the rows still fit, else the whole list smaller
+	menu:SetScale(menu.normalScale)
+	local right = row.cell:GetRight()
+	if right then
+		local room = right * row.cell:GetEffectiveScale() / menu:GetEffectiveScale() - 17 - 4
+		local function wide(c) return 3 + c * width + 3 end
+		while columns > 1 and wide(columns) > room and math.ceil(n / (columns - 1)) <= maxRows do
+			columns = columns - 1
+		end
+		rowLines = math.ceil(n / columns)
+		if wide(columns) > room and room > 0 then
+			menu:SetScale(menu.normalScale * room / wide(columns))
+		end
+	end
 	menu:ClearAllPoints()
 	if up then
 		menu:SetPoint("BOTTOMRIGHT", row.cell, "TOPRIGHT")
@@ -2008,7 +2100,7 @@ local function openMenu(row)
 		local name = names[k]
 		if name then
 			measure:SetText(name)
-			e.name:SetWidth(math.min(measure:GetStringWidth(), width - 2 - 25))
+			e.name:SetWidth(math.ceil(measure:GetStringWidth() or 0) + 1)
 			e.name:SetText(name)
 		end
 		G.SetShown(e.name, name)
@@ -2075,8 +2167,23 @@ end
 -- their list never opened (Maitre, 23/12/2026 03:16); every row is wired here, whenever made
 wireRow = function(row)
 	local b, i = row.button, row.i
-	b:SetScript("OnEnter", function(self) self.hovered = true; paintDropdown(row) end)
-	b:SetScript("OnLeave", function(self) self.hovered = nil; paintDropdown(row) end)
+	-- a name cut even at the smallest font: whole in the tooltip (settings.fitBox)
+	b:SetScript("OnEnter", function(self)
+		self.hovered = true
+		paintDropdown(row)
+		if row.fullName then
+			showTip(self, row.fullName, "BOTTOM", "TOP", 0, 4)
+			row.tipShown = true
+		end
+	end)
+	b:SetScript("OnLeave", function(self)
+		self.hovered = nil
+		paintDropdown(row)
+		if row.tipShown then
+			row.tipShown = nil
+			GlueTooltip:Hide()
+		end
+	end)
 	b:SetScript("OnMouseDown", function(self) self.down = true; paintDropdown(row) end)
 	b:SetScript("OnMouseUp", function(self) self.down = nil; paintDropdown(row) end)
 	b:SetScript("OnHide", function(self) self.hovered, self.down = nil, nil end)
@@ -2215,13 +2322,13 @@ refreshSettings = function()
 		if position then
 			row.title:SetText(names[i] or "")
 			row.number:SetText(position)
-			row.text:SetText(name or "")
+			settings.fitBox(row, name or "")
 			G.SetShown(row.text, name)
 			row.title:Show()
 			G.SetShown(row.number, not color and not name)
 			row.button:Show()
 		else
-			row.text:SetText(names[i] or "")
+			settings.fitBox(row, names[i] or "")
 			row.text:Show()
 			row.title:Hide()
 			row.number:Hide()
