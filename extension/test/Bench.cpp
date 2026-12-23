@@ -526,6 +526,7 @@ namespace
             // a drawing of the list's camera (CameraProperty, frame 2)
             alignas(16) static uint8_t listCamera[0x200], listFrame[0x400];
             *reinterpret_cast<uint8_t**>(listFrame + 0x2A4) = listCamera;
+            TransformCall lastPlaced = {};
             auto draw = [&]()
             {
                 uint8_t* keepFrame = *reinterpret_cast<uint8_t**>(0x00B6B1FC);
@@ -561,6 +562,61 @@ namespace
                 Check(g_transforms.empty(), "list: index past the list, nothing placed");
                 *reinterpret_cast<uint32_t*>(0x00AC436C) = 1;
                 Check(kul->size > 1.0f && wor->turn != 0, "Kul Tiran larger, worgen turned");
+                // The game's order (0x4E3CD0, then the interface): a character is chosen, the game places it
+                // with 0x4E2E70(0) under the decor still named, then the interface names its decor; the next
+                // drawing must show it at its decor's size and turn, as 1eae447b placed it at SetDecor (same
+                // formula: facing + turn, size; the list has one size per decor, men and women alike)
+                auto shown = [&](const char* label, const Scene* sc)
+                {
+                    const float turn = sc ? sc->turn : 0.0f, size = sc ? sc->size : 1.0f;
+                    g_transforms.clear();
+                    draw();
+                    // what is drawn: the last placing of the model, ours this frame or an earlier one
+                    const bool ok = (g_transforms.empty() ? lastPlaced.model == listModel && std::fabs(lastPlaced.facing - turn) < 1e-5f && std::fabs(lastPlaced.scale - size) < 1e-5f
+                                                          : g_transforms.back().model == listModel && std::fabs(g_transforms.back().facing - turn) < 1e-5f && std::fabs(g_transforms.back().scale - size) < 1e-5f);
+                    if (!g_transforms.empty()) lastPlaced = g_transforms.back();
+                    snprintf(what, sizeof what, "list order: %s drawn at its decor's size %.3f and turn %.3f", label, size, turn);
+                    Check(ok, what);
+                };
+                auto choose = [&](const char* stem)
+                {
+                    *reinterpret_cast<float*>(0x00B6B204) = 0.0f;
+                    g_transforms.clear();
+                    SelectFacing(0.0f);
+                    if (!g_transforms.empty()) lastPlaced = g_transforms.back();
+                    SetDecor(stem);
+                    if (!g_transforms.empty()) lastPlaced = g_transforms.back();
+                };
+                const char* stems[] = { "ui_kultiran", "ui_zandalari", "ui_mechagnome", "ui_worgen", "ui_human", "ui_kultiran", "ui_worgen", "ui_zandalari" };
+                SetDecor(nullptr);
+                lastPlaced = {};
+                for (const char* stem : stems)
+                {
+                    char name[64]; snprintf(name, sizeof name, "Select_%s", stem);
+                    const Scene* sc = sceneOf(name);
+                    choose(stem);
+                    shown(stem, sc);   // first drawing after the choice
+                    shown(stem, sc);   // and the next
+                }
+                // back from the creation screen: the list is made again, the same character chosen, the same
+                // decor named (no change), then drawn
+                choose("ui_zandalari");
+                shown("ui_zandalari back from creation", sceneOf("Select_ui_zandalari"));
+                // first display with the model not loaded yet: placed at the first drawing that has it
+                *reinterpret_cast<uint8_t**>(object + 0x38) = nullptr;
+                SetDecor(nullptr);
+                choose("ui_mechagnome");
+                g_transforms.clear(); draw();
+                Check(g_transforms.empty(), "list order: no model yet, nothing placed");
+                *reinterpret_cast<uint8_t**>(object + 0x38) = listModel;
+                shown("ui_mechagnome once its model is there", sceneOf("Select_ui_mechagnome"));
+                // the mouse turns it: the game's facing plus the decor's turn, at its size
+                *reinterpret_cast<float*>(0x00B6B204) = 0.7f;
+                choose("ui_worgen"); shown("ui_worgen", wor);
+                g_transforms.clear(); SelectFacing(0.7f);
+                Check(!g_transforms.empty() && std::fabs(g_transforms.back().facing - (0.7f + wor->turn)) < 1e-5f && g_transforms.back().scale == wor->size,
+                      "list order: the mouse's turn keeps the worgen's turn and size");
+                *reinterpret_cast<float*>(0x00B6B204) = 0.3f;
             }
             else Check(false, "list decors in the table");
             SetDecor(nullptr);

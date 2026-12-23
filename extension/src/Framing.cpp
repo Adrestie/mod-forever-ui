@@ -443,23 +443,25 @@ namespace foreverui::framing
     {
         /// The list's selected character placed at its decor's size, turned with the eye; at the game's
         /// own size and facing again when a plain decor follows ours; nothing else (the game's placing stays)
-        void PlaceSelect()
+        /// true when done (placed, or nothing to place); false while the character has no model yet
+        bool PlaceSelect()
         {
             const bool ours = g_hint >= 0 && kScenes[g_hint].select;
             const float turn = ours ? TurnAt(kScenes[g_hint]) : 0.0f;
             const float size = ours ? kScenes[g_hint].size : 1.0f;
             const bool plain = size == 1.0f && turn == 0;
-            if (plain && !g_placedByUs) return;
-            if (!Read<uint32_t>(0x00B6B200) || !Read<uint32_t>(0x00B6B23C)) return;
+            if (plain && !g_placedByUs) return true;
+            if (!Read<uint32_t>(0x00B6B200) || !Read<uint32_t>(0x00B6B23C)) return false;
             const uint32_t index = Read<uint32_t>(0x00AC436C);
-            if (index >= Read<uint32_t>(0x00B6B23C)) return;
+            if (index >= Read<uint32_t>(0x00B6B23C)) return false;
             const uintptr_t list = Read<uintptr_t>(0x00B6B240);
             const uintptr_t object = list ? Read<uintptr_t>(list + index * 0x198 + 0x188) : 0;
             void* model = object ? Read<void*>(object + 0x38) : nullptr;
-            if (!model) return;
+            if (!model) return false;
             const float origin[3] = { 0, 0, 0 };
             reinterpret_cast<TransformFn>(kModelTransform)(model, origin, Read<float>(0x00B6B204) + turn, size);
             g_placedByUs = !plain;
+            return true;
         }
     }
 
@@ -467,8 +469,7 @@ namespace foreverui::framing
     {
         g_selectFacing(facing);
         g_placedByUs = false;   // the game placed it at scale 1 (when it had a model)
-        g_placePending = false;
-        PlaceSelect();
+        g_placePending = !PlaceSelect();
     }
 
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out)
@@ -481,11 +482,8 @@ namespace foreverui::framing
         if (frame == 2)
         {
             // the list's camera is being drawn: its character is live; a decor named since is placed now
-            if (id == 7 && g_placePending)
-            {
-                g_placePending = false;
-                PlaceSelect();
-            }
+            // (kept pending while the character has no model: it is placed at the first drawing that has one)
+            if (id == 7 && g_placePending) g_placePending = !PlaceSelect();
             // the character list: a decor's eye moves forward (MoveOf), the view tilts (CameraMatrix)
             float move[3];
             if (MoveOf(id, out, g_settings, move))
