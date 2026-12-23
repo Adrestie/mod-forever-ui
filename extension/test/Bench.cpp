@@ -324,15 +324,53 @@ namespace
             printf("view %-30s id %u z %.4f -> %.4f\n", label, id, plain[2], out[2]);
         };
         for (const Scene& s : kScenes)
+            for (float k : { 1.0f, 0.4104f })   // the game hands the camera back scaled with the scene
+            {
+                const float cam[3] = { k * s.camera[0], k * s.camera[1], k * s.camera[2] };
+                const float tgt[3] = { k * s.target[0], k * s.target[1], k * s.target[2] };
+                snprintf(what, sizeof what, "%s x%g", s.name, k);
+                const std::string name = what;
+                viewCase(name.c_str(), camera, 7, cam, k * s.descent, true);
+                viewCase(name.c_str(), camera, 8, tgt, k * (s.descent + s.targetDescent), true);
+                viewCase("other camera", other, 7, cam, 0, true);
+                viewCase("no creation frame", camera, 7, cam, 0, false);
+                viewCase("property 9", camera, 9, cam, 0, true);
+                viewCase("target as position", camera, 7, tgt, 0, true);
+                const float moved[3] = { cam[0], cam[1], cam[2] + 1.0f };   // off the line of the scene's camera
+                viewCase("unknown place", camera, 7, moved, 0, true);
+                // feet higher on screen: camera and target lower together by the same amount
+                Check(std::fabs(DescentOf(7, cam, kFeet + 0.05f) - k * (s.descent + 0.05f * s.perScreen)) < 1e-4f
+                      && std::fabs(DescentOf(8, tgt, kFeet + 0.05f) - k * (s.descent + 0.05f * s.perScreen + s.targetDescent)) < 1e-4f,
+                      "feet setting moves camera and target together");
+            }
+
+        // the setting file: bounds, unknown lines, missing values
+        struct SettingCase { const char* line; float size, feet; };
+        for (const SettingCase& c : { SettingCase{ "taille = 1.2", 1.2f, kFeet }, { "pieds=0.30", 1.0f, 0.30f },
+                                      { "taille = 2", 1.0f, kFeet }, { "taille = 0.5", 1.0f, kFeet }, { "pieds = 0.9", 1.0f, kFeet },
+                                      { "pieds = 0.1", 1.0f, kFeet }, { "# taille = 1.3", 1.0f, kFeet }, { "taille =", 1.0f, kFeet },
+                                      { "autre = 3", 1.0f, kFeet }, { "", 1.0f, kFeet } })
         {
-            viewCase(s.name, camera, 7, s.camera, s.descent, true);
-            viewCase(s.name, camera, 8, s.target, s.descent + s.targetDescent, true);
-            viewCase("other camera", other, 7, s.camera, 0, true);
-            viewCase("no creation frame", camera, 7, s.camera, 0, false);
-            viewCase("property 9", camera, 9, s.camera, 0, true);
-            viewCase("target as position", camera, 7, s.target, 0, true);
-            const float moved[3] = { s.camera[0] + 0.5f, s.camera[1], s.camera[2] };
-            viewCase("unknown place", camera, 7, moved, 0, true);
+            Settings st;
+            ParseSetting(c.line, st);
+            snprintf(what, sizeof what, "setting '%s' -> %g %g", c.line, st.size, st.feet);
+            Check(st.size == c.size && st.feet == c.feet, what);
+        }
+        // the file beside the program, read at the rebuild: the scale follows it; without it, normal
+        {
+            char path[MAX_PATH]; GetModuleFileNameA(nullptr, path, MAX_PATH);
+            strcpy(strrchr(path, '\\') + 1, "cadrage.txt");
+            FILE* f = fopen(path, "w"); fputs("taille = 1.1\npieds = 0.35\n", f); fclose(f);
+            *reinterpret_cast<uint8_t**>(creation + 0x38) = model;
+            *reinterpret_cast<uint32_t*>(creation + 0x18) = 1;
+            *reinterpret_cast<uint32_t*>(creation + 0x1C) = 0;
+            g_transforms.clear(); SetFacing(0.25f);
+            Check(g_transforms.size() == 2 && std::fabs(g_transforms[1].scale - kRaces[0].scale[0] * 1.1f) < 1e-6f
+                  && CurrentSettings().feet == 0.35f, "setting file read at the rebuild");
+            remove(path);
+            g_transforms.clear(); SetFacing(0.25f);
+            Check(g_transforms.size() == 2 && g_transforms[1].scale == kRaces[0].scale[0] && CurrentSettings().feet == kFeet,
+                  "no setting file: normal values");
         }
         printf("%d checks passed, %d failed\n", g_pass, g_fail);
         return g_fail ? 1 : 0;

@@ -23,6 +23,7 @@
 //     position 0, angle, scale 1). After it, the transform is set again with the same angle and
 //     the scale of the race ([0xB6B1A0]+0x18) and sex (+0x1C). The scale is around the model's
 //     origin, its feet; the scene does not move.
+//   * The setting file cadrage.txt (see Settings) lets the size and the feet be tuned game open.
 //   * The view. The model frame (0x95FC30) reads its camera's position (property 7) and target
 //     (property 8) through 0x4C1290 each time it draws. When the camera is the one of the creation
 //     frame (SetCharCustomizeFrame: [0xB6B184], camera at +0x2A4), the values handed back are
@@ -58,7 +59,15 @@ namespace foreverui::framing
 
     /// The scale of a race and sex, or 0 when the table has none.
     float ScaleOf(uint32_t race, uint32_t sex);
-    /// The descent of a camera property (7 position, 8 target) whose value is out, or 0 when the
-    /// value is no known scene's.
-    float DescentOf(uint32_t id, const float* out);
+    /// The descent of a camera property (7 position, 8 target) whose value is out (a known scene's
+    /// camera, at any scale), for the feet at that height on screen; 0 when the value is no known
+    /// scene's.
+    float DescentOf(uint32_t id, const float* out, float feet);
+
+    /// The setting file, Extensions\\wxl-forever-ui\\cadrage.txt, read at each rebuild of the
+    /// character: "taille = 1.0" (all scales times this, 0.7 to 1.4) and "pieds = 0.33" (feet height
+    /// on screen, 0.20 to 0.45). A missing file, line or value out of bounds keeps the normal value.
+    struct Settings { float size = 1.0f; float feet = 0.33f; };
+    void ParseSetting(const char* line, Settings& settings);
+    const Settings& CurrentSettings();
 }

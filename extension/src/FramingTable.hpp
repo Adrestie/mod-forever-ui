@@ -5,44 +5,48 @@
 
 namespace foreverui::framing
 {
+    /// The feet's height on screen the table is made for (0 bottom, 1 top).
+    constexpr float kFeet = 0.330f;
+
     /// A scene, known by its camera's place (camera 0 of UI_<scene>.m2): the common descent of camera and
-    /// target, then the target's own.
-    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float targetDescent; };
+    /// target, then the target's own; perScreen: vertical units of one screen height at the character.
+    /// All in the M2's units: the game hands them back scaled with the scene (0.41 on 23/12/2026).
+    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float targetDescent; float perScreen; };
     constexpr Scene kScenes[] = {
-        { "BloodElf", { -4.601082f, 4.125260f, 0.678569f }, { 2.608921f, -1.196223f, 1.217782f }, 0.4660f, 0.1597f },  // eye 0.20 above the ground
-        { "Draenei", { 7.247286f, 1.380836f, 0.564962f }, { 2.524013f, 1.449525f, 0.888461f }, 0.4024f, 0.1083f },  // eye 0.20 above the ground
-        { "Dwarf", { 1.900555f, 1.140339f, -0.971989f }, { -6.380658f, 1.050301f, -0.160956f }, 0.1196f, 0.2794f },  // eye 0.20 above the ground
-        { "Human", { -221.982773f, -81.885597f, -2.298278f }, { -230.492844f, -79.174667f, -1.755076f }, 0.5238f, 0.0000f },  // eye 0.24 above the ground
-        { "NightElf", { 4.836491f, -0.406199f, 2.855624f }, { 0.052556f, -0.386234f, 3.082384f }, 0.7397f, 0.0000f },  // eye 0.23 above the ground
-        { "Orc", { 4.661776f, 0.034151f, 0.239368f }, { -0.323913f, 0.032708f, 1.183197f }, 0.0457f, 0.6195f },  // eye 0.20 above the ground
-        { "Scourge", { 3.794691f, 0.000000f, 0.468095f }, { -1.444178f, 0.000000f, 1.167173f }, 0.2276f, 0.4202f },  // eye 0.20 above the ground
-        { "Tauren", { 4.788491f, -0.004900f, 0.453950f }, { -0.642509f, -0.007164f, 1.011716f }, 0.3874f, 0.2276f },  // eye 0.20 above the ground
+        { "BloodElf", { -4.601082f, 4.125260f, 0.678569f }, { 2.608921f, -1.196223f, 1.217782f }, 0.4660f, 0.0672f, 2.9309f },  // eye 0.20 above the ground
+        { "Draenei", { 7.247286f, 1.380836f, 0.564962f }, { 2.524013f, 1.449525f, 0.888461f }, 0.4024f, 0.0532f, 2.7729f },  // eye 0.20 above the ground
+        { "Dwarf", { 1.900555f, 1.140339f, -0.971989f }, { -6.380658f, 1.050301f, -0.160956f }, 0.1196f, 0.1630f, 3.3807f },  // eye 0.20 above the ground
+        { "Human", { -221.982773f, -81.885597f, -2.298278f }, { -230.492844f, -79.174667f, -1.755076f }, 0.4646f, 0.0000f, 2.9816f },  // eye 0.30 above the ground
+        { "NightElf", { 4.836491f, -0.406199f, 2.855624f }, { 0.052556f, -0.386234f, 3.082384f }, 0.6773f, 0.0000f, 3.1339f },  // eye 0.29 above the ground
+        { "Orc", { 4.661776f, 0.034151f, 0.239368f }, { -0.323913f, 0.032708f, 1.183197f }, 0.0457f, 0.5494f, 3.4514f },  // eye 0.20 above the ground
+        { "Scourge", { 3.794691f, 0.000000f, 0.468095f }, { -1.444178f, 0.000000f, 1.167173f }, 0.2276f, 0.3467f, 2.6780f },  // eye 0.20 above the ground
+        { "Tauren", { 4.788491f, -0.004900f, 0.453950f }, { -0.642509f, -0.007164f, 1.011716f }, 0.3874f, 0.1513f, 3.1269f },  // eye 0.20 above the ground
     };
 
     /// A race (ChrRaces id): its scale on the creation screen, male then female.
     struct Race { uint32_t id; float scale[2]; };
     constexpr Race kRaces[] = {
-        { 1, { 0.7517f, 0.7726f } },  // Human: on screen 0.35-0.89 / 0.35-0.87
-        { 2, { 0.8412f, 0.8157f } },  // Orc: on screen 0.35-0.89 / 0.35-0.89
-        { 3, { 0.9645f, 0.9753f } },  // Dwarf: on screen 0.35-0.81 / 0.35-0.81
-        { 4, { 0.6690f, 0.7092f } },  // NightElf: on screen 0.35-0.90 / 0.35-0.90
-        { 5, { 0.7158f, 0.6952f } },  // Scourge: on screen 0.35-0.85 / 0.35-0.87
-        { 6, { 0.4275f, 0.4922f } },  // Tauren: on screen 0.35-0.94 / 0.35-0.92
-        { 7, { 1.0494f, 0.9658f } },  // Gnome: on screen 0.35-0.78 / 0.35-0.82
-        { 8, { 0.7655f, 0.7529f } },  // Troll: on screen 0.35-0.90 / 0.35-0.89
-        { 9, { 1.0434f, 1.0486f } },  // Goblin: on screen 0.35-0.79 / 0.35-0.79
-        { 10, { 0.6886f, 0.7390f } },  // BloodElf: on screen 0.35-0.89 / 0.35-0.88
-        { 11, { 0.5754f, 0.6094f } },  // Draenei: on screen 0.35-0.90 / 0.35-0.90
-        { 22, { 0.6301f, 0.6362f } },  // Worgen: on screen 0.35-0.90 / 0.35-0.90
-        { 23, { 1.0305f, 1.0075f } },  // Vulpera: on screen 0.35-0.79 / 0.35-0.81
-        { 24, { 0.8412f, 0.7748f } },  // MagharOrc: on screen 0.35-0.89 / 0.35-0.89
-        { 25, { 0.9645f, 0.9571f } },  // DarkIronDwarf: on screen 0.35-0.81 / 0.35-0.82
-        { 26, { 1.0510f, 1.0289f } },  // Mechagnome: on screen 0.35-0.78 / 0.35-0.79
-        { 27, { 0.6035f, 0.6557f } },  // Nightborne: on screen 0.35-0.90 / 0.35-0.89
-        { 28, { 0.3812f, 0.4808f } },  // HighmountainTauren: on screen 0.35-0.95 / 0.35-0.93
-        { 29, { 0.6886f, 0.7390f } },  // VoidElf: on screen 0.35-0.89 / 0.35-0.88
-        { 30, { 0.5639f, 0.6048f } },  // LightforgedDraenei: on screen 0.35-0.90 / 0.35-0.90
-        { 31, { 0.6308f, 0.6582f } },  // ZandalariTroll: on screen 0.35-0.91 / 0.35-0.90
-        { 52, { 0.6170f, 0.6402f } },  // KulTiran: on screen 0.35-0.90 / 0.35-0.90
+        { 1, { 0.8854f, 0.9384f } },  // Human: on screen 0.33-0.92 / 0.33-0.91
+        { 2, { 0.9953f, 0.9694f } },  // Orc: on screen 0.33-0.92 / 0.33-0.92
+        { 3, { 1.2424f, 1.2599f } },  // Dwarf: on screen 0.33-0.88 / 0.33-0.88
+        { 4, { 0.8030f, 0.8436f } },  // NightElf: on screen 0.33-0.94 / 0.33-0.93
+        { 5, { 0.8950f, 0.8517f } },  // Scourge: on screen 0.33-0.91 / 0.33-0.91
+        { 6, { 0.4971f, 0.5794f } },  // Tauren: on screen 0.33-0.96 / 0.33-0.95
+        { 7, { 1.4007f, 1.2414f } },  // Gnome: on screen 0.33-0.86 / 0.33-0.88
+        { 8, { 0.9197f, 0.9062f } },  // Troll: on screen 0.33-0.93 / 0.33-0.93
+        { 9, { 1.3776f, 1.3867f } },  // Goblin: on screen 0.33-0.86 / 0.33-0.86
+        { 10, { 0.8154f, 0.8823f } },  // BloodElf: on screen 0.33-0.92 / 0.33-0.91
+        { 11, { 0.6931f, 0.7305f } },  // Draenei: on screen 0.33-0.94 / 0.33-0.94
+        { 22, { 0.7577f, 0.7651f } },  // Worgen: on screen 0.33-0.94 / 0.33-0.94
+        { 23, { 1.3552f, 1.3087f } },  // Vulpera: on screen 0.33-0.86 / 0.33-0.87
+        { 24, { 0.9953f, 0.9286f } },  // MagharOrc: on screen 0.33-0.92 / 0.33-0.93
+        { 25, { 1.2424f, 1.2264f } },  // DarkIronDwarf: on screen 0.33-0.88 / 0.33-0.88
+        { 26, { 1.4030f, 1.3608f } },  // Mechagnome: on screen 0.33-0.86 / 0.33-0.87
+        { 27, { 0.7263f, 0.7823f } },  // Nightborne: on screen 0.33-0.94 / 0.33-0.93
+        { 28, { 0.4427f, 0.5644f } },  // HighmountainTauren: on screen 0.33-0.97 / 0.33-0.95
+        { 29, { 0.8154f, 0.8823f } },  // VoidElf: on screen 0.33-0.92 / 0.33-0.91
+        { 30, { 0.6795f, 0.7259f } },  // LightforgedDraenei: on screen 0.33-0.94 / 0.33-0.94
+        { 31, { 0.7580f, 0.7951f } },  // ZandalariTroll: on screen 0.33-0.95 / 0.33-0.95
+        { 52, { 0.7424f, 0.7696f } },  // KulTiran: on screen 0.33-0.94 / 0.33-0.94
     };
 }
