@@ -336,6 +336,134 @@
   "sommet": 2.745
  },
  {
+  "race": 44,
+  "sexe": 0,
+  "nom": "Pandaren",
+  "pieds": -0.002,
+  "tete": 2.304,
+  "sommet": 2.316
+ },
+ {
+  "race": 44,
+  "sexe": 1,
+  "nom": "Pandaren",
+  "pieds": -0.007,
+  "tete": 2.147,
+  "sommet": 2.309
+ },
+ {
+  "race": 45,
+  "sexe": 0,
+  "nom": "Pandaren",
+  "pieds": -0.002,
+  "tete": 2.304,
+  "sommet": 2.316
+ },
+ {
+  "race": 45,
+  "sexe": 1,
+  "nom": "Pandaren",
+  "pieds": -0.007,
+  "tete": 2.147,
+  "sommet": 2.309
+ },
+ {
+  "race": 46,
+  "sexe": 0,
+  "nom": "EarthenDwarf",
+  "pieds": -0.012,
+  "tete": 1.744,
+  "sommet": 1.744
+ },
+ {
+  "race": 46,
+  "sexe": 1,
+  "nom": "EarthenDwarf",
+  "pieds": -0.004,
+  "tete": 1.71,
+  "sommet": 1.71
+ },
+ {
+  "race": 47,
+  "sexe": 0,
+  "nom": "EarthenDwarf",
+  "pieds": -0.012,
+  "tete": 1.744,
+  "sommet": 1.744
+ },
+ {
+  "race": 47,
+  "sexe": 1,
+  "nom": "EarthenDwarf",
+  "pieds": -0.004,
+  "tete": 1.71,
+  "sommet": 1.71
+ },
+ {
+  "race": 48,
+  "sexe": 0,
+  "nom": "Harronir",
+  "pieds": -0.013,
+  "tete": 2.367,
+  "sommet": 2.367
+ },
+ {
+  "race": 48,
+  "sexe": 1,
+  "nom": "Harronir",
+  "pieds": -0.018,
+  "tete": 2.208,
+  "sommet": 2.208
+ },
+ {
+  "race": 49,
+  "sexe": 0,
+  "nom": "Harronir",
+  "pieds": -0.013,
+  "tete": 2.367,
+  "sommet": 2.367
+ },
+ {
+  "race": 49,
+  "sexe": 1,
+  "nom": "Harronir",
+  "pieds": -0.018,
+  "tete": 2.208,
+  "sommet": 2.208
+ },
+ {
+  "race": 50,
+  "sexe": 0,
+  "nom": "Dracthyr",
+  "pieds": -0.025,
+  "tete": 2.718,
+  "sommet": 2.726
+ },
+ {
+  "race": 50,
+  "sexe": 1,
+  "nom": "Dracthyr",
+  "pieds": -0.025,
+  "tete": 2.718,
+  "sommet": 2.726
+ },
+ {
+  "race": 51,
+  "sexe": 0,
+  "nom": "Dracthyr",
+  "pieds": -0.025,
+  "tete": 2.718,
+  "sommet": 2.726
+ },
+ {
+  "race": 51,
+  "sexe": 1,
+  "nom": "Dracthyr",
+  "pieds": -0.025,
+  "tete": 2.718,
+  "sommet": 2.726
+ },
+ {
   "race": 52,
   "sexe": 0,
   "nom": "KulTiran",

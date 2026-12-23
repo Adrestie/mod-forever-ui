@@ -298,8 +298,8 @@ namespace
         int known = 0;
         for (const Race& r : kRaces)
             for (uint32_t sex : { 0u, 1u }) { facingCase(r.id, sex, r.scale[sex]); ++known; }
-        Check(known == 44, "44 cases in the table");
-        for (uint32_t race : { 0u, 12u, 21u, 32u, 51u, 53u, 99u, 0xFFFFFFFFu }) facingCase(race, 0, 0);
+        Check(known == 60, "60 cases in the table (30 races, the four peoples 44 to 51 included)");
+        for (uint32_t race : { 0u, 12u, 21u, 32u, 33u, 43u, 53u, 99u, 0xFFFFFFFFu }) facingCase(race, 0, 0);
         for (uint32_t sex : { 2u, 3u, 0xFFFFFFFFu }) facingCase(1, sex, 0);
         *reinterpret_cast<uint8_t**>(creation + 0x38) = nullptr;   // no model: the original sets nothing, nor do we
         g_transforms.clear(); SetFacing(0.5f);
@@ -541,7 +541,7 @@ namespace
         Check(decorScenes == 4, "two decor scenes (Alliance, Horde), at both scales");
         int listed = 0;
         for (const Scene& s : kScenes) listed += s.select;
-        Check(selectScenes == 2 * listed && (listed == 0 || listed == 22), "the decors of the character list (none, or 22), at both scales");
+        Check(selectScenes == 2 * listed && (listed == 0 || listed == 26), "the decors of the character list (none, or 26), at both scales");
         int turnedScenes = 0;
         for (const Scene& s : kScenes) turnedScenes += s.turn != 0;
         Check(turned == 2 * turnedScenes, "every turned decor's eye turned, at both scales");
@@ -713,7 +713,8 @@ namespace
                         matrixCase((std::string(b.name) + " named").c_str(), camera, cam, tgt, b.tilt, true);
                         ++pairs;
                     }
-            Check(pairs == (listed ? 4 : 0), "four pairs of list decors share a camera (none without list decors)");
+            printf("list decors sharing a camera: %d pairs\n", pairs);
+            Check(pairs == (listed ? 6 : 0), "six pairs of list decors share a camera (none without list decors)");
             SetDecor(nullptr);
             onSelect = false;
             SetScreen(1);
@@ -763,7 +764,7 @@ namespace
                                 }
                             }
                         }
-            Check(zoomed == creationScenes * 2 * 44, "zoom computed for every creation scene, scale, race and sex");
+            Check(zoomed == creationScenes * 2 * 60, "zoom computed for every creation scene, scale, race and sex");
             printf("zoom 100: eye at %.2f to %.2f M2 units from the eyes\n", nearest, farthest);
             const float cam[3] = { kScenes[0].camera[0], kScenes[0].camera[1], kScenes[0].camera[2] + 1.0f };
             float eye[3], look[3];

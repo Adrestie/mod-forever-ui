@@ -177,10 +177,14 @@
   "MagharOrc": "Orc",
   "NightElf": "Human",
   "Worgen": "Human",
-  "KulTiran": "Human"
+  "KulTiran": "Human",
+  "Pandaren": "Human",
+  "EarthenDwarf": "Human",
+  "Harronir": "Human",
+  "Dracthyr": "Human"
  },
  "taille_ecran": {
-  "note": "hauteur réelle voulue (pieds à 0,23, sommet 0,93-0,97) ; défaut 0,72 / 0,71",
+  "note": "hauteur réelle voulue (pieds à 0,23, sommet 0,93-0,97) ; défaut 0,72 / 0,71 ; Haranir 0,68 et Dracthyr 0,63 : cheveux, cornes et ailes non mesurés (marge au-dessus, coordinateur 23/12/2026 17:48)",
   "defaut": [
    0.72,
    0.71
@@ -204,6 +208,14 @@
   "Vulpera": [
    0.62,
    0.62
+  ],
+  "Harronir": [
+   0.68,
+   0.68
+  ],
+  "Dracthyr": [
+   0.63,
+   0.63
   ]
  },
  "sommet_max": {

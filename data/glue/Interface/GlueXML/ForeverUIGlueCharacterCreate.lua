@@ -41,12 +41,14 @@ if G.CREATION_ONLY then
 	G.OnlyWhileShown(CharacterCreate)
 end
 
--- Room for 31 races, as CoA_Common.lua makes room for its classes: the client's
+-- Room for 64 races (races-64; 30 playable on 23/12/2026 with the four peoples 44 to 51, the client's
+-- CharacterCreateEnumerateRaces stops at « Too many races! » past MAX_RACES), as CoA_Common.lua makes room
+-- for its classes: the client's
 -- CharacterCreate.lua lists the races when the screen shows (CharacterCreate_OnShow), never
 -- before, on MAX_RACES buttons of its own. The missing ones are made from its template, under
 -- its own; a higher MAX_RACES set by another module is left as is. With 10 races the client
 -- hides the extra buttons (CharacterCreateEnumerateRaces), so nothing changes on screen.
-local RACE_BUTTONS = 31
+local RACE_BUTTONS = 64
 if CharacterCreateRaceButton1 and (MAX_RACES or 0) < RACE_BUTTONS then
 	local parent = CharacterCreateRaceButton1:GetParent()
 	for i = 2, RACE_BUTTONS do
@@ -157,8 +159,14 @@ local SCENE_FACTION = {
 }
 local FACTION_SCENE = { Alliance = "Human", Horde = "Orc" }
 -- real faction of each race file (upper case), noted at creation (readRaces): GetAvailableRaces
--- needs the creation screen's character, GetFactionForRace(position) only the race list
+-- needs the creation screen's character, GetFactionForRace(position) only the race list. A file of
+-- both factions (Pandaren, EarthenDwarf, Harronir, Dracthyr: races 44 to 51) is noted "both": its
+-- faction is the chosen race's at creation, and at the list its close race's scene, else Human
 local raceFaction = {}
+local function noteFaction(file, faction)
+	local known = raceFaction[file]
+	raceFaction[file] = (known and known ~= faction) and "both" or faction
+end
 local function hasScene(name)
 	return GlueAmbienceTracks and rawget(GlueAmbienceTracks, string.upper(name)) ~= nil
 end
@@ -169,6 +177,9 @@ local function sceneFor(name)
 	local close = SCENE_OF[key]
 	-- at creation the scene is the selected race's
 	local faction = raceFaction[key]
+	if faction == "both" then
+		faction = nil
+	end
 	if CharacterCreate:IsShown() and GetSelectedRace and GetFactionForRace then
 		local _, selected = GetFactionForRace(GetSelectedRace())
 		faction = FACTION_SCENE[selected or ""] and selected or faction
@@ -193,7 +204,9 @@ end
 -- one decor per faction (ChrRaces CreateScreenFileDataID), at selection the race's own
 -- (SelectScreenFileDataID). The tables keep the race's sound, fog and lights.
 local DECORS = "Interface\\Glues\\Models\\ForeverUI\\"
-local CREATE_DECOR = { Alliance = "ui_alliance", Horde = "ui_horde", PANDAREN = "ui_pandarencharacterselect" }
+-- (the Pandaren's own creation decor of Midnight is not used: creation shows the faction's decor for every
+-- race, coordinator 23/12/2026, and the framing table knows only those two)
+local CREATE_DECOR = { Alliance = "ui_alliance", Horde = "ui_horde" }
 -- the list's decors (checked 23/12/2026); false: the list keeps its scenes
 local SELECT_DECOR_ON = true
 local SELECT_DECOR = SELECT_DECOR_ON and {
@@ -1084,7 +1097,7 @@ local function readRaces()
 		local client = _G["CharacterCreateRaceButton" .. n]
 		local _, faction = GetFactionForRace(n)
 		if t[i + 1] and faction then
-			raceFaction[string.upper(t[i + 1])] = faction
+			noteFaction(string.upper(t[i + 1]), faction)
 		end
 		races[n] = {
 			index = n, name = t[i], file = string.upper(t[i + 1] or ""), faction = faction,

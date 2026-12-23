@@ -28,6 +28,9 @@ SCENE = dict(Human='Human', Orc='Orc', Dwarf='Dwarf', NightElf='NightElf', Scour
              Vulpera='Orc', MagharOrc='Orc', DarkIronDwarf='Dwarf', Mechagnome='Dwarf', Nightborne='BloodElf',
              HighmountainTauren='Tauren', VoidElf='BloodElf', LightforgedDraenei='Draenei', ZandalariTroll='Orc',
              KulTiran='Human')
+# the peoples of both factions, one file name for two races (Pandaren, EarthenDwarf, Harronir, Dracthyr: even
+# number Alliance, odd Horde; Midnight thread, 23/12/2026): their scene by race number, never by name
+SCENE_BY_RACE = {44: 'Human', 45: 'Orc', 46: 'Human', 47: 'Orc', 48: 'Human', 49: 'Orc', 50: 'Human', 51: 'Orc'}
 
 
 def scene(c, s):
@@ -130,7 +133,7 @@ def build(data):
                          feet=y(v, 0, 1), tilt=pitch(P, T) - pitch(v[1], v[2]), frozen=s in cal['figes']['decors'])
     races = []
     for r in rows:
-        s = scene_of[r['nom']]; sc = scenes[s]; v = sc['v']
+        s = SCENE_BY_RACE.get(r['race']) or scene_of[r['nom']]; sc = scenes[s]; v = sc['v']
         frozen = r['race'] in cal['figes']['races']
         g = gap.get((r['nom'], r['sexe'])) or gap.get((cal['parente'].get(r['nom'], ''), r['sexe'])) or 1.0
         if frozen:
@@ -286,7 +289,9 @@ SELECT = dict(ui_human=('Human', 'Human'), ui_orc=('Orc', 'Orc'), ui_dwarf=('Dwa
               ui_voidelf=('VoidElf', 'Human'), ui_lightforgeddraenei=('LightforgedDraenei', 'Draenei'),
               ui_zandalari=('ZandalariTroll', 'Orc'), ui_kultiran=('KulTiran', 'Human'),
               ui_darkirondwarf=('DarkIronDwarf', 'Dwarf'), ui_vulpera=('Vulpera', 'Orc'), ui_orcclan=('MagharOrc', 'Orc'),
-              ui_mechagnome=('Mechagnome', 'Dwarf'))
+              ui_mechagnome=('Mechagnome', 'Dwarf'),
+              ui_pandaren=('Pandaren', 'Human'), ui_earthen=('EarthenDwarf', 'Dwarf'), ui_haranir=('Harronir', 'NightElf'),
+              ui_dracthyr=('Dracthyr', 'Human'))
 
 
 # the list decors (checked 23/12/2026: decors/check_framing.py, coordinator's choices); while False the list
