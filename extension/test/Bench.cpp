@@ -359,6 +359,48 @@ namespace
             }
         };
         g_cameraMatrix = &FakeMatrix::Call;
+        // defect 2: a frame narrower than 16:9 sees through the 16:9 vertical angle, for the call only
+        {
+            struct SeenAngle
+            {
+                static float& Angle() { static float a; return a; }
+                static uintptr_t __cdecl Call(void* cam, void*, uint32_t)
+                { Angle() = *reinterpret_cast<float*>(static_cast<uint8_t*>(cam) + 0x114); return 0x1234; }
+            };
+            const CameraMatrixFn keepFn = g_cameraMatrix;
+            g_cameraMatrix = &SeenAngle::Call;
+            const float fov = 0.9f;
+            *reinterpret_cast<float*>(camera + 0x114) = fov;
+            struct Fmt { const char* name; float w, h; bool narrow; };
+            for (const Fmt& f : { Fmt{ "994x795", 994, 795, true }, Fmt{ "1440x900", 1440, 900, true }, Fmt{ "4:3", 1024, 768, true },
+                                  Fmt{ "16:9", 1920, 1080, false }, Fmt{ "3840x1600", 3840, 1600, false } })
+            for (int scr = 0; scr < 3; ++scr)
+            {
+                onSelect = scr == 2;
+                setFrames(scr != 0);
+                const float rect[4] = { 0, 0, f.h, f.w };   // 0x4BECF0: (r[3] - r[1]) / (r[2] - r[0]), width over height
+                const float a = f.w / f.h;
+                const float want = scr != 0 && f.narrow ? fov * std::sqrt((1 + a * a) / (1 + (16.0f / 9) * (16.0f / 9))) : fov;
+                SeenAngle::Angle() = -1;
+                const uintptr_t got = CameraMatrix(camera, const_cast<float*>(rect), 0);
+                // the vertical angle the game makes of it: seen / sqrt(1 + a^2)
+                const float vertical = SeenAngle::Angle() / std::sqrt(1 + a * a);
+                const float wide = fov / std::sqrt(1 + (16.0f / 9) * (16.0f / 9));
+                snprintf(what, sizeof what, "field %s, %s: angle seen %.5f want %.5f, vertical %.5f (16:9 %.5f), given back", f.name,
+                         scr == 0 ? "no screen frame" : scr == 1 ? "creation" : "list", SeenAngle::Angle(), want, vertical, wide);
+                Check(got == 0x1234 && std::fabs(SeenAngle::Angle() - want) < 1e-6f && *reinterpret_cast<float*>(camera + 0x114) == fov
+                      && (scr == 0 || !f.narrow || std::fabs(vertical - wide) < 1e-6f), what);
+            }
+            onSelect = false;
+            SeenAngle::Angle() = -1; setFrames(true);
+            CameraMatrix(camera, nullptr, 0);
+            Check(SeenAngle::Angle() == fov, "field: no rectangle, the angle as it is");
+            const float flat[4] = { 0, 0, 0, 0 };
+            SeenAngle::Angle() = -1; CameraMatrix(camera, const_cast<float*>(flat), 0);
+            Check(SeenAngle::Angle() == fov, "field: an empty rectangle, the angle as it is");
+            setFrames(false);
+            g_cameraMatrix = keepFn;
+        }
         auto matrixCase = [&](const char* label, uint8_t* cam, const float* pos, const float* tgt, float want, bool frameSet)
         {
             setFrames(frameSet);

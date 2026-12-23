@@ -513,10 +513,47 @@ namespace foreverui::framing
         return result;
     }
 
+    float WideAngle(float angle, const void* rect)
+    {
+        if (!rect || !(angle > 0 && angle < 3.1f)) return angle;
+        const float* r = static_cast<const float*>(rect);
+        const float across = r[3] - r[1], up = r[2] - r[0];   // as 0x4BECF0 reads the frame's rectangle
+        if (!(across > 0) || !(up > 0)) return angle;
+        const float a = across / up;               // the frame's width over its height
+        constexpr float kWide = 16.0f / 9.0f;
+        if (!(a > 0.2f) || a >= kWide - 1e-4f) return angle;
+        return angle * std::sqrt((1 + a * a) / (1 + kWide * kWide));
+    }
+
+    namespace
+    {
+        uintptr_t FramedMatrix(void* camera, void* out, uint32_t flag, int frame);
+    }
+
+    /// The screens' frames see through the 16:9 vertical angle when they are narrower (defect 2, 23/12/2026):
+    /// 0x4BECF0 gives 0x6BFE00 the camera's angle (+0x114) and the frame's width over height a, and the
+    /// projection's vertical angle is that angle / sqrt(1 + a^2): a narrow window (994x795: 1.25) saw higher
+    /// than 16:9 and showed the decors' edges. For this call only the angle becomes angle x sqrt(1 + a^2) /
+    /// sqrt(1 + (16/9)^2): the vertical angle of 16:9, the sides cut; 16:9 and wider frames are left alone,
+    /// and 0xAC0CB8 (the interface's) is not touched. Character and decor are drawn by the same camera.
     uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag)
     {
         const int frame = FrameOf(camera);
         if (!frame) return g_cameraMatrix(camera, out, flag);
+        float* angle = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x114);
+        const float keep = *angle;
+        const float wide = WideAngle(keep, out);
+        if (wide == keep) return FramedMatrix(camera, out, flag, frame);
+        *angle = wide;
+        const uintptr_t result = FramedMatrix(camera, out, flag, frame);
+        *angle = keep;
+        return result;
+    }
+
+    namespace
+    {
+    uintptr_t FramedMatrix(void* camera, void* out, uint32_t flag, int frame)
+    {
         // 0x4BECF0 points the view from the camera's fields: position +0x3C, target +0x64
         float* position = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x3C);
         float* target = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x64);
@@ -551,5 +588,6 @@ namespace foreverui::framing
         const uintptr_t result = g_cameraMatrix(camera, out, flag);
         target[0] = keep[0]; target[1] = keep[1]; target[2] = keep[2];
         return result;
+    }
     }
 }

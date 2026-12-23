@@ -68,6 +68,9 @@ namespace foreverui::framing
     void __cdecl SelectFacing(float facing);
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out);
     uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag);
+    /// The camera angle the screens' frames draw with: the 16:9 vertical angle kept in a frame narrower than 16:9
+    /// (rect: the frame's rectangle as 0x4BECF0 reads it, width r[3]-r[1] over height r[2]-r[0]); else angle.
+    float WideAngle(float angle, const void* rect);
 
     /// The scale of a race and sex, or 0 when the table has none.
     float ScaleOf(uint32_t race, uint32_t sex);
