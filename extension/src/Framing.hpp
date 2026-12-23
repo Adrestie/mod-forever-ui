@@ -24,11 +24,13 @@
 //     the scale of the race ([0xB6B1A0]+0x18) and sex (+0x1C). The scale is around the model's
 //     origin, its feet; the scene does not move.
 //   * The setting file cadrage.txt (see Settings) lets the size and the feet be tuned game open.
-//   * The view. The model frame (0x95FC30) reads its camera's position (property 7) and target
-//     (property 8) through 0x4C1290 each time it draws. When the camera is the one of the creation
-//     frame (SetCharCustomizeFrame: [0xB6B184], camera at +0x2A4), the values handed back are
-//     lowered by the scene's descent; the camera object itself is never written, so nothing adds
-//     up and nothing is left behind on another screen.
+//   * The view (v3, 23/12/2026). The model frame (0x95FC30) points its view through 0x4BF0C0 ->
+//     0x4BECF0, which takes the direction from the camera's own fields (target +0x64 minus position
+//     +0x3C) with the eye at the origin, then places it with the position read through 0x4C1290
+//     (property 7; the copy of the target, property 8, is never used). For the creation frame's
+//     camera (SetCharCustomizeFrame: [0xB6B184], camera at +0x2A4): the scenes Maitre validated
+//     (frozen: Dwarf, BloodElf) keep b4f2d02's lowered position and no tilt; the others keep their
+//     camera's height and tilt: the target's z is lowered for the 0x4BF0C0 call only, then put back.
 //
 // Nothing changes for a race or sex outside the table, a scene that is not known by its camera's
 // place, a null pointer, or code that is not the original (another build, a patch, a hook already
@@ -43,31 +45,54 @@ namespace foreverui::framing
     constexpr uintptr_t kSetFacing       = 0x004E0160;
     constexpr uintptr_t kCameraProperty  = 0x004C1290;
     constexpr uintptr_t kModelTransform  = 0x008251D0;
+    constexpr uintptr_t kCameraMatrix    = 0x004BF0C0;
 
-    /// The three functions are the original code.
+    /// The four functions are the original code.
     bool OriginalsUnchanged(const char** which);
 
     using SetFacingFn = void(__cdecl*)(float facing);
     using CameraPropertyFn = uintptr_t(__cdecl*)(void* object, uint32_t id, float* out);
+    using CameraMatrixFn = uintptr_t(__cdecl*)(void* camera, void* out, uint32_t flag);
 
     /// The next link of each hook (set by HookAttach).
     extern SetFacingFn g_setFacing;
     extern CameraPropertyFn g_cameraProperty;
+    extern CameraMatrixFn g_cameraMatrix;
 
     void __cdecl SetFacing(float facing);
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out);
+    uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag);
 
     /// The scale of a race and sex, or 0 when the table has none.
     float ScaleOf(uint32_t race, uint32_t sex);
-    /// The descent of a camera property (7 position, 8 target) whose value is out (a known scene's
-    /// camera, at any scale), for the feet at that height on screen; 0 when the value is no known
-    /// scene's.
-    float DescentOf(uint32_t id, const float* out, float feet);
-
     /// The setting file, Extensions\\wxl-forever-ui\\cadrage.txt, read at each rebuild of the
-    /// character: "taille = 1.0" (all scales times this, 0.7 to 1.4) and "pieds = 0.33" (feet height
-    /// on screen, 0.20 to 0.45). A missing file, line or value out of bounds keeps the normal value.
-    struct Settings { float size = 1.0f; float feet = 0.33f; };
+    /// character; every line is optional, a missing file, line or value out of bounds keeps the
+    /// table's value:
+    ///   taille = 1.0          all scales times this (0.7 to 1.4)
+    ///   taille.<race>.<sex> = 1.0   one race (ChrRaces id) and sex (0 male, 1 female), times this
+    ///                         on top (0.5 to 2.0); the last line for it wins
+    ///   pieds = 0.235         the feet's height on screen in every scene (0.15 to 0.45)
+    ///   pieds.<Scene> = 0.235 the same for one scene (Human, Orc, Dwarf, NightElf, Scourge, Tauren,
+    ///                         BloodElf, Draenei): the view tilts, the camera keeps its height
+    struct Settings
+    {
+        static constexpr int kMaxRaces = 128, kMaxScenes = 16;
+        struct RaceSize { uint32_t race, sex; float size; };
+        float size = 1.0f;
+        float feet = 0;                     ///< 0: the table's
+        float sceneFeet[kMaxScenes] = {};   ///< 0: none
+        RaceSize races[kMaxRaces] = {};
+        int raceCount = 0;
+        float SizeOf(uint32_t race, uint32_t sex) const;
+        float FeetOf(int scene, float normal) const;
+    };
     void ParseSetting(const char* line, Settings& settings);
+
+    /// The descent of the camera's position (property 7) whose value is out (a known scene's camera,
+    /// at any scale): frozen scenes only; 0 for anything else.
+    float DescentOf(uint32_t id, const float* out, const Settings& settings);
+    /// The target's descent (the tilt) for a camera at position and target (a known scene's, at the
+    /// same scale, not frozen), with these settings; 0 for anything else.
+    float TiltOf(const float* position, const float* target, const Settings& settings);
     const Settings& CurrentSettings();
 }

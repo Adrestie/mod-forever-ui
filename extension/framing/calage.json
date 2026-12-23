@@ -1,0 +1,214 @@
+{
+ "source": "Captures de Maitre du 23/12/2026 03:08 à 03:14 (3840x1600), mesurées par le coordinateur, sur le cadrage b4f2d02 (posé 03:00:10).",
+ "facteur_angle": 0.5,
+ "pieds": 0.23,
+ "decor_reel": {
+  "note": "décor vu par le lecteur passif (camp de la race)",
+  "VoidElf": "Human"
+ },
+ "b4f2d02": {
+  "note": "ce qui était à l'écran : descente de la caméra seule (la baisse de la cible n'agissait pas), échelles",
+  "descentes": {
+   "BloodElf": 0.466,
+   "Draenei": 0.4024,
+   "Dwarf": 0.1196,
+   "Human": 0.4646,
+   "NightElf": 0.6773,
+   "Orc": 0.0457,
+   "Scourge": 0.2276,
+   "Tauren": 0.3874
+  },
+  "echelles": {
+   "1": [
+    0.8854,
+    0.9384
+   ],
+   "2": [
+    0.9953,
+    0.9694
+   ],
+   "3": [
+    1.2424,
+    1.2599
+   ],
+   "4": [
+    0.803,
+    0.8436
+   ],
+   "5": [
+    0.895,
+    0.8517
+   ],
+   "6": [
+    0.4971,
+    0.5794
+   ],
+   "7": [
+    1.4007,
+    1.2414
+   ],
+   "8": [
+    0.9197,
+    0.9062
+   ],
+   "9": [
+    1.3776,
+    1.3867
+   ],
+   "10": [
+    0.8154,
+    0.8823
+   ],
+   "11": [
+    0.6931,
+    0.7305
+   ],
+   "22": [
+    0.7577,
+    0.7651
+   ],
+   "23": [
+    1.3552,
+    1.3087
+   ],
+   "24": [
+    0.9953,
+    0.9286
+   ],
+   "25": [
+    1.2424,
+    1.2264
+   ],
+   "26": [
+    1.403,
+    1.3608
+   ],
+   "27": [
+    0.7263,
+    0.7823
+   ],
+   "28": [
+    0.4427,
+    0.5644
+   ],
+   "29": [
+    0.8154,
+    0.8823
+   ],
+   "30": [
+    0.6795,
+    0.7259
+   ],
+   "31": [
+    0.758,
+    0.7951
+   ],
+   "52": [
+    0.7424,
+    0.7696
+   ]
+  }
+ },
+ "figes": {
+  "note": "validés par Maitre (03:08-03:14) : image identique à b4f2d02, descente seule, sans bascule",
+  "decors": [
+   "Dwarf",
+   "BloodElf"
+  ],
+  "races": [
+   3,
+   7,
+   25,
+   26,
+   10,
+   27
+  ]
+ },
+ "mesures": {
+  "note": "sommet mesuré (fraction de la hauteur depuis le bas), homme puis femme ; null : coupé ou non mesuré",
+  "Human": [
+   1.01,
+   1.0
+  ],
+  "VoidElf": [
+   0.975,
+   null
+  ],
+  "Draenei": [
+   0.92,
+   0.865
+  ],
+  "Orc": [
+   0.93,
+   0.79
+  ],
+  "Tauren": [
+   0.86,
+   0.885
+  ],
+  "HighmountainTauren": [
+   0.92,
+   0.905
+  ],
+  "Troll": [
+   0.865,
+   0.85
+  ],
+  "ZandalariTroll": [
+   0.845,
+   0.855
+  ],
+  "Goblin": [
+   0.735,
+   0.78
+  ],
+  "Vulpera": [
+   0.725,
+   0.73
+  ],
+  "Scourge": [
+   0.91,
+   0.89
+  ]
+ },
+ "parente": {
+  "note": "race sans mesure : écart de sa parente",
+  "LightforgedDraenei": "Draenei",
+  "MagharOrc": "Orc",
+  "NightElf": "Human",
+  "Worgen": "Human",
+  "KulTiran": "Human"
+ },
+ "taille_ecran": {
+  "note": "hauteur réelle voulue (pieds à 0,23, sommet 0,93-0,97) ; défaut 0,72 / 0,71",
+  "defaut": [
+   0.72,
+   0.71
+  ],
+  "Orc": [
+   0.72,
+   0.67
+  ],
+  "MagharOrc": [
+   0.72,
+   0.67
+  ],
+  "Scourge": [
+   0.68,
+   0.68
+  ],
+  "Goblin": [
+   0.62,
+   0.62
+  ],
+  "Vulpera": [
+   0.62,
+   0.62
+  ]
+ },
+ "sommet_max": {
+  "note": "sommet compris (bois, coiffure)",
+  "defaut": 0.97,
+  "HighmountainTauren": 0.98
+ }
+}

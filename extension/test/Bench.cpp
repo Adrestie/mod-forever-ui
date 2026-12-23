@@ -253,7 +253,7 @@ namespace
         const char* which = "";
         Check(OriginalsUnchanged(&which), "originals unchanged in this Wow.exe");
         // a byte changed in each function: the framing stays out
-        for (uintptr_t at : { kSetFacing + 0x2C, kCameraProperty + 0x0E, kModelTransform + 0x03 })
+        for (uintptr_t at : { kSetFacing + 0x2C, kCameraProperty + 0x0E, kModelTransform + 0x03, kCameraMatrix + 0x0C })
         {
             uint8_t* p = reinterpret_cast<uint8_t*>(at);
             const uint8_t keep = *p; *p ^= 0xFF;
@@ -301,7 +301,7 @@ namespace
         static_assert(offsetof(Property, type) == 0x0C && offsetof(Property, value) == 0x1C);
         static Property props[10];
         static void* table[10];
-        alignas(16) static uint8_t camera[0x20], other[0x20], frame[0x400];
+        alignas(16) static uint8_t camera[0x200], other[0x200], frame[0x400];
         for (int i = 0; i < 10; ++i) { props[i] = {}; props[i].type = 3; table[i] = &props[i]; }
         for (uint8_t* c : { camera, other })
         {
@@ -323,6 +323,54 @@ namespace
             Check(ok, what);
             printf("view %-30s id %u z %.4f -> %.4f\n", label, id, plain[2], out[2]);
         };
+        // the view matrix (0x4BF0C0): the target's z lowered for the call only, given back after
+        struct FakeMatrix
+        {
+            static float& SeenZ() { static float z; return z; }
+            static int& Calls() { static int n; return n; }
+            static uint8_t*& Camera() { static uint8_t* c; return c; }
+            static uintptr_t __cdecl Call(void* cam, void*, uint32_t)
+            {
+                ++Calls();
+                SeenZ() = *reinterpret_cast<float*>(static_cast<uint8_t*>(cam) + 0x6C);
+                return 0x1234;
+            }
+        };
+        g_cameraMatrix = &FakeMatrix::Call;
+        auto matrixCase = [&](const char* label, uint8_t* cam, const float* pos, const float* tgt, float want, bool frameSet)
+        {
+            *reinterpret_cast<uint8_t**>(0x00B6B184) = frameSet ? frame : nullptr;
+            memcpy(cam + 0x3C, pos, 12); memcpy(cam + 0x64, tgt, 12);
+            FakeMatrix::Calls() = 0;
+            const uintptr_t got = CameraMatrix(cam, nullptr, 0);
+            const float* after = reinterpret_cast<float*>(cam + 0x64);
+            const bool ok = got == 0x1234 && FakeMatrix::Calls() == 1 && after[0] == tgt[0] && after[1] == tgt[1] && after[2] == tgt[2]
+                && std::fabs(FakeMatrix::SeenZ() - (tgt[2] - want)) < 1e-5f
+                && reinterpret_cast<float*>(cam + 0x3C)[2] == pos[2];
+            snprintf(what, sizeof what, "matrix %s: target z %g seen %g, want -%g", label, tgt[2], FakeMatrix::SeenZ(), want);
+            Check(ok, what);
+            printf("tilt %-30s z %.4f -> %.4f\n", label, tgt[2], FakeMatrix::SeenZ());
+        };
+        // what b4f2d02 showed for the scenes and races Maitre validated (23/12 03:08-03:14)
+        struct Frozen { const char* name; float descent; };
+        for (const Frozen& f : { Frozen{ "Dwarf", 0.1196f }, Frozen{ "BloodElf", 0.4660f } })
+        {
+            bool found = false;
+            for (const Scene& s : kScenes)
+                if (!strcmp(s.name, f.name)) found = s.frozen && s.descent == f.descent;
+            snprintf(what, sizeof what, "frozen scene %s keeps b4f2d02's descent %g", f.name, f.descent);
+            Check(found, what);
+        }
+        struct FrozenRace { uint32_t id; float scale[2]; };
+        for (const FrozenRace& f : { FrozenRace{ 3, { 1.2424f, 1.2599f } }, { 7, { 1.4007f, 1.2414f } }, { 25, { 1.2424f, 1.2264f } },
+                                     { 26, { 1.4030f, 1.3608f } }, { 10, { 0.8154f, 0.8823f } }, { 27, { 0.7263f, 0.7823f } } })
+        {
+            bool same = false;
+            for (const Race& r : kRaces)
+                if (r.id == f.id) same = r.scale[0] == f.scale[0] && r.scale[1] == f.scale[1];
+            snprintf(what, sizeof what, "frozen race %u keeps b4f2d02's scales", f.id);
+            Check(same, what);
+        }
         for (const Scene& s : kScenes)
             for (float k : { 1.0f, 0.4104f })   // the game hands the camera back scaled with the scene
             {
@@ -330,26 +378,54 @@ namespace
                 const float tgt[3] = { k * s.target[0], k * s.target[1], k * s.target[2] };
                 snprintf(what, sizeof what, "%s x%g", s.name, k);
                 const std::string name = what;
+                Check(s.frozen ? s.tilt == 0 : s.descent == 0 && s.tilt > 0, "frozen: descent only; others: tilt only");
                 viewCase(name.c_str(), camera, 7, cam, k * s.descent, true);
-                viewCase(name.c_str(), camera, 8, tgt, k * (s.descent + s.targetDescent), true);
+                viewCase((name + " target").c_str(), camera, 8, tgt, 0, true);   // the copy of the target is never used
                 viewCase("other camera", other, 7, cam, 0, true);
                 viewCase("no creation frame", camera, 7, cam, 0, false);
                 viewCase("property 9", camera, 9, cam, 0, true);
                 viewCase("target as position", camera, 7, tgt, 0, true);
                 const float moved[3] = { cam[0], cam[1], cam[2] + 1.0f };   // off the line of the scene's camera
                 viewCase("unknown place", camera, 7, moved, 0, true);
-                // feet higher on screen: camera and target lower together by the same amount
-                Check(std::fabs(DescentOf(7, cam, kFeet + 0.05f) - k * (s.descent + 0.05f * s.perScreen)) < 1e-4f
-                      && std::fabs(DescentOf(8, tgt, kFeet + 0.05f) - k * (s.descent + 0.05f * s.perScreen + s.targetDescent)) < 1e-4f,
-                      "feet setting moves camera and target together");
+                matrixCase(name.c_str(), camera, cam, tgt, s.frozen ? 0 : k * s.tilt, true);
+                matrixCase("matrix other camera", other, cam, tgt, 0, true);
+                matrixCase("matrix no creation frame", camera, cam, tgt, 0, false);
+                const float half[3] = { tgt[0] * 0.5f, tgt[1] * 0.5f, tgt[2] * 0.5f };   // target at another scale
+                matrixCase("matrix mixed scales", camera, cam, half, 0, true);
+                matrixCase("matrix unknown place", camera, moved, tgt, 0, true);
+                matrixCase("matrix position as target", camera, cam, cam, 0, true);
+                // feet setting: the tilt follows, by perScreen per screen height; nothing on frozen scenes
+                Settings st; st.feet = s.feet + 0.05f;
+                const float want = s.frozen ? 0 : k * (s.tilt + 0.05f * s.perScreen);
+                Check(std::fabs(TiltOf(cam, tgt, st) - want) < 1e-4f && DescentOf(7, cam, st) == k * s.descent,
+                      "feet setting moves the tilt only, never a frozen scene");
             }
+        {
+            Settings st;
+            ParseSetting("pieds.Human = 0.30", st);
+            ParseSetting("taille.1.1 = 1.1", st);
+            ParseSetting("taille.1.0 = 0.9", st);
+            ParseSetting("taille.2.5 = 1.2", st);     // sex out of bounds
+            ParseSetting("taille.3.0 = 3", st);       // size out of bounds
+            ParseSetting("pieds.Nulle = 0.3", st);    // unknown scene
+            ParseSetting("pieds.Orc = 0.9", st);      // out of bounds
+            int human = -1, orc = -1;
+            for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
+            {
+                if (!strcmp(kScenes[i].name, "Human")) human = i;
+                if (!strcmp(kScenes[i].name, "Orc")) orc = i;
+            }
+            Check(st.FeetOf(human, 0.23f) == 0.30f && st.FeetOf(orc, 0.23f) == 0.23f, "feet per scene, bounded");
+            Check(st.SizeOf(1, 1) == 1.1f && st.SizeOf(1, 0) == 0.9f && st.SizeOf(2, 5) == 1.0f && st.SizeOf(3, 0) == 1.0f,
+                  "size per race and sex, bounded");
+        }
 
         // the setting file: bounds, unknown lines, missing values
         struct SettingCase { const char* line; float size, feet; };
-        for (const SettingCase& c : { SettingCase{ "taille = 1.2", 1.2f, kFeet }, { "pieds=0.30", 1.0f, 0.30f },
-                                      { "taille = 2", 1.0f, kFeet }, { "taille = 0.5", 1.0f, kFeet }, { "pieds = 0.9", 1.0f, kFeet },
-                                      { "pieds = 0.1", 1.0f, kFeet }, { "# taille = 1.3", 1.0f, kFeet }, { "taille =", 1.0f, kFeet },
-                                      { "autre = 3", 1.0f, kFeet }, { "", 1.0f, kFeet } })
+        for (const SettingCase& c : { SettingCase{ "taille = 1.2", 1.2f, 0 }, { "pieds=0.30", 1.0f, 0.30f },
+                                      { "taille = 2", 1.0f, 0 }, { "taille = 0.5", 1.0f, 0 }, { "pieds = 0.9", 1.0f, 0 },
+                                      { "pieds = 0.1", 1.0f, 0 }, { "# taille = 1.3", 1.0f, 0 }, { "taille =", 1.0f, 0 },
+                                      { "autre = 3", 1.0f, 0 }, { "", 1.0f, 0 } })
         {
             Settings st;
             ParseSetting(c.line, st);
@@ -369,7 +445,7 @@ namespace
                   && CurrentSettings().feet == 0.35f, "setting file read at the rebuild");
             remove(path);
             g_transforms.clear(); SetFacing(0.25f);
-            Check(g_transforms.size() == 2 && g_transforms[1].scale == kRaces[0].scale[0] && CurrentSettings().feet == kFeet,
+            Check(g_transforms.size() == 2 && g_transforms[1].scale == kRaces[0].scale[0] && CurrentSettings().feet == 0,
                   "no setting file: normal values");
         }
         printf("%d checks passed, %d failed\n", g_pass, g_fail);

@@ -2,12 +2,12 @@
 
 For each scene (UI_<scene>.m2, read from the client): camera 0 and attachment 0 (the character's
 place); the vertical angle is 0.6 x the M2's (calibrated on Maitre's screenshots, 23/12/2026). The
-view is lowered so the feet stand at FEET of the screen height, above the class frame (0.339):
-first camera and target together (the angle stays), the eye kept 0.2 above the feet and the floor
-met by a vertical ray under the camera; the rest by lowering the target alone.
-For each race and sex (heights.json: feet and top of the model, measured by the Midnight thread
-on the 3.3.5 models, copied here): a scale around the feet so the height on screen grows with
-the measured height (CURVE: 0.53 to 0.64), feet at 0.33, top under 0.98.
+camera keeps its height; the view only tilts (target lowered) so the feet stand at calage.json's
+height, above the class bar (its top at 0.208 to 0.228 of the screen); the Dwarf scene keeps the
+values Maitre validated.
+For each race and sex (heights.json: feet and top of the model, measured by the Midnight thread,
+copied here): a scale around the feet for the height on screen calage.json wants, corrected by the
+gap measured on Maitre's screenshots between that calculation and the game.
 
     python framing_table.py <client Data folder>      (needs tools/foreverui, local)
 """
@@ -83,62 +83,109 @@ def height_on_screen(top):
 
 
 def build(data):
+    """v3 (23/12/2026 03:20, calage.json): the frozen scenes (Dwarf, BloodElf) and races keep what b4f2d02
+    showed (camera lowered, no tilt); every other scene keeps its camera's height and only tilts (the
+    target, read by 0x4BECF0 from the camera's own fields) so the feet stand at calage['pieds']. Heights
+    on screen are the wanted real ones, through the gap measured on Maitre's screenshots."""
+    global VF
+    cal = json.load(open(os.path.join(HERE, 'calage.json'), encoding='utf-8'))
+    VF = cal['facteur_angle']
+    scene_of = dict(SCENE, **{k: v for k, v in cal['decor_reel'].items() if k != 'note'})
     c = mpq.open_client(data, 'frFR')
     rows = json.load(open(os.path.join(HERE, 'heights.json'), encoding='utf-8'))
+    old = cal['b4f2d02']
+    raw = {s: scene(c, s) for s in sorted(set(scene_of.values()))}
+
+    def view(s, d, t):
+        fov, P, T, A, floor = raw[s]
+        return fov, (P[0], P[1], P[2] - d), (T[0], T[1], T[2] - d - t), A
+
+    def y(v, h, k):
+        fov, P, T, A = v
+        return screen(fov, P, T, (A[0], A[1], A[2] + h * k))
+
+    # the gap game / calculation, on b4f2d02 as shown (descent only), from the top measured
+    gap = {}
+    for r in rows:
+        m = cal['mesures'].get(r['nom'])
+        top = m and m[r['sexe']]
+        if not top: continue
+        v = view(scene_of[r['nom']], old['descentes'][scene_of[r['nom']]], 0)
+        k = old['echelles'][str(r['race'])][r['sexe']]
+        pf, pt = y(v, r['pieds'], k), y(v, r['sommet'], k)
+        gap[(r['nom'], r['sexe'])] = (top - pf) / (pt - pf)
     scenes = {}
-    for s in sorted(set(SCENE.values())):
-        fov, P, T, A, floor = scene(c, s)
-        want = lower_for_feet(fov, P, T, A, True)
-        ground = max(A[2], floor if floor is not None else A[2])
-        d = max(0.0, min(want, P[2] - ground - 0.2))
-        P1 = (P[0], P[1], P[2] - d); T1 = (T[0], T[1], T[2] - d)
-        t = lower_for_feet(fov, P1, T1, A, False) if d < want else 0.0
-        T2 = (T1[0], T1[1], T1[2] - t)
-        f, u = basis(P1, T2)
-        depth = sum((A[i] - P1[i]) * f[i] for i in range(3))
-        per = 2 * depth * math.tan(VF * fov / 2) / u[2]   # vertical units for one screen height, at the character
-        scenes[s] = dict(P=P, T=T, A=A, fov=fov, d=d, t=t, P1=P1, T2=T2, eye=P1[2] - ground, per=per)
+    for s, (fov, P, T, A, floor) in raw.items():
+        if s in cal['figes']['decors']:
+            d, t = old['descentes'][s], 0.0
+        else:
+            d, t = 0.0, lower_for_feet_at(fov, P, T, A, cal['pieds'])
+        v = view(s, d, t)
+        dt = math.dist(v[1], v[2])
+        scenes[s] = dict(P=P, T=T, A=A, fov=fov, d=d, t=t, v=v, per=2 * dt * math.tan(VF * fov / 2),
+                         feet=y(v, 0, 1), tilt=pitch(P, T) - pitch(v[1], v[2]), frozen=s in cal['figes']['decors'])
     races = []
     for r in rows:
-        sc = scenes[SCENE[r['nom']]]
-        y = lambda h, k: screen(sc['fov'], sc['P1'], sc['T2'], (sc['A'][0], sc['A'][1], sc['A'][2] + h * k))
-        want, k = height_on_screen(r['sommet']), 1.0
-        for _ in range(40):
-            k *= want / max(1e-6, y(r['sommet'], k) - y(r['pieds'], k))
-        races.append(dict(r, scene=SCENE[r['nom']], scale=k, feet=y(r['pieds'], k), top=y(r['sommet'], k), margin=y(r['sommet'] * HAIR, k)))
+        s = scene_of[r['nom']]; sc = scenes[s]; v = sc['v']
+        frozen = r['race'] in cal['figes']['races']
+        g = gap.get((r['nom'], r['sexe'])) or gap.get((cal['parente'].get(r['nom'], ''), r['sexe'])) or 1.0
+        if frozen:
+            k = old['echelles'][str(r['race'])][r['sexe']]
+        else:
+            want = cal['taille_ecran'].get(r['nom'], cal['taille_ecran']['defaut'])[r['sexe']]
+            want = min(want, cal['sommet_max'].get(r['nom'], cal['sommet_max']['defaut']) - y(v, r['pieds'], 1))
+            k = 1.0
+            for _ in range(60):
+                k *= want / max(1e-6, (y(v, r['sommet'], k) - y(v, r['pieds'], k)) * g)
+        pf = y(v, r['pieds'], k)
+        races.append(dict(r, scene=s, scale=k, gap=g, feet=pf, top=pf + (y(v, r['sommet'], k) - pf) * g, fixed=frozen))
     return scenes, races
+
+
+def lower_for_feet_at(fov, P, T, A, feet):
+    lo, hi = -5.0, 5.0
+    for _ in range(60):
+        m = (lo + hi) / 2
+        if screen(fov, P, (T[0], T[1], T[2] + m), A) < feet: hi = m
+        else: lo = m
+    return -lo
+
+
+def pitch(P, T):
+    return math.degrees(math.atan2(T[2] - P[2], math.hypot(T[0] - P[0], T[1] - P[1])))
 
 
 def main():
     data = sys.argv[1] if len(sys.argv) > 1 else r'E:\World of Warcraft 335a\Data'
     scenes, races = build(data)
-    bad = [r for r in races if r['margin'] > TOP_MAX + 1e-3 or r['feet'] < BAR]
+    bad = [r for r in races if not r['fixed'] and (r['top'] > 0.98 + 1e-3 or r['feet'] < 0.22)]
     if bad: sys.exit('hors cadre : %s' % [(r['nom'], r['sexe']) for r in bad])
     out = ['// Generated by extension/framing/framing_table.py from heights.json and the client\'s scenes: do not edit.',
            '#pragma once', '', '#include <cstdint>', '', 'namespace foreverui::framing', '{',
            '    /// The feet\'s height on screen the table is made for (0 bottom, 1 top).',
-           '    constexpr float kFeet = %.3ff;' % FEET, '',
+
            '    /// A scene, known by its camera\'s place (camera 0 of UI_<scene>.m2): the common descent of camera and',
-           '    /// target, then the target\'s own; perScreen: vertical units of one screen height at the character.',
+           '    /// target, descent: the camera lowered (frozen scenes only); tilt: the target lowered, the camera kept; perScreen: target descent for one screen height; feet: their height on screen; frozen: validated by Maitre, no tilt ever.',
            '    /// All in the M2\'s units: the game hands them back scaled with the scene (0.41 on 23/12/2026).',
-           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float targetDescent; float perScreen; };',
+           '    struct Scene { const char* name; float camera[3]; float target[3]; float descent; float tilt; float perScreen; float feet; bool frozen; };',
            '    constexpr Scene kScenes[] = {']
     for s, v in sorted(scenes.items()):
-        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff },  // eye %.2f above the ground' % (
-            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['eye']))
+        out.append('        { "%s", { %.6ff, %.6ff, %.6ff }, { %.6ff, %.6ff, %.6ff }, %.4ff, %.4ff, %.4ff, %.3ff, %s },  // tilt %.1f deg' % (
+            s, *v['P'], *v['T'], v['d'], v['t'], v['per'], v['feet'], 'true' if v['frozen'] else 'false', v['tilt']))
     out += ['    };', '', '    /// A race (ChrRaces id): its scale on the creation screen, male then female.',
             '    struct Race { uint32_t id; float scale[2]; };', '    constexpr Race kRaces[] = {']
     by = {}
     for r in races: by.setdefault((r['race'], r['nom']), {})[r['sexe']] = r
     for (rid, nom), v in sorted(by.items()):
-        out.append('        { %d, { %.4ff, %.4ff } },  // %s: on screen %.2f-%.2f / %.2f-%.2f' % (
+        out.append('        { %d, { %.4ff, %.4ff } },  // %s: on screen %.3f-%.3f / %.3f-%.3f' % (
             rid, v[0]['scale'], v[1]['scale'], nom, v[0]['feet'], v[0]['top'], v[1]['feet'], v[1]['top']))
     out += ['    };', '}', '']
     dst = os.path.join(HERE, '..', 'src', 'FramingTable.hpp')
     open(dst, 'w', encoding='utf-8', newline='\n').write('\n'.join(out))
     for s, v in sorted(scenes.items()):
-        print('%-8s descente %.2f + cible %.2f, oeil %.2f' % (s, v['d'], v['t'], v['eye']))
-    print('44 cas dans le cadre ->', os.path.normpath(dst))
+        print('%-8s descente %.4f, cible %.3f, bascule %.1f deg, pieds %.3f%s' % (s, v['d'], v['t'], v['tilt'], v['feet'], ' (fige)' if v['frozen'] else ''))
+    for r in races: print('%-19s %d %-8s echelle %.4f ecart %.2f pieds %.3f sommet %.3f%s' % (r['nom'], r['sexe'], r['scene'], r['scale'], r['gap'], r['feet'], r['top'], ' (fige)' if r['fixed'] else ''))
+    print('44 cas ->', os.path.normpath(dst))
 
 
 if __name__ == '__main__':

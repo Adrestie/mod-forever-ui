@@ -30,6 +30,7 @@ namespace foreverui::framing
 {
     SetFacingFn g_setFacing = nullptr;
     CameraPropertyFn g_cameraProperty = nullptr;
+    CameraMatrixFn g_cameraMatrix = nullptr;
 
     namespace
     {
@@ -47,6 +48,11 @@ namespace foreverui::framing
         const uint8_t kCameraPropertyOriginal[] = {
             0x55, 0x8B, 0xEC, 0x8B, 0x4D, 0x0C, 0x8B, 0x45, 0x08, 0x57, 0x8B, 0x7D, 0x10, 0x6A, 0x03, 0xE8,
             0x7C, 0xFF, 0xFF, 0xFF, 0x83, 0xC4, 0x04, 0x5F, 0x5D, 0xC3
+        };
+        const uint8_t kCameraMatrixOriginal[] = {
+            0x55, 0x8B, 0xEC, 0x8B, 0x4D, 0x08, 0x85, 0xC9, 0x75, 0x09, 0x6A, 0x57, 0xE8, 0x9F, 0x27, 0x2B,
+            0x00, 0x5D, 0xC3, 0x8B, 0x45, 0x10, 0x8B, 0x55, 0x0C, 0x50, 0x52, 0xE8, 0x10, 0xFC, 0xFF, 0xFF,
+            0x5D, 0xC3
         };
         const uint8_t kTransformOriginal[] = {
             0x55, 0x8B, 0xEC, 0xD9, 0xE8, 0x56, 0x57, 0x8B, 0xF9, 0x8D, 0xB7, 0xB4, 0x00, 0x00, 0x00, 0xD9
@@ -97,8 +103,33 @@ namespace foreverui::framing
     void ParseSetting(const char* line, Settings& s)
     {
         float v = 0;
-        if (std::sscanf(line, " taille = %f", &v) == 1 && v >= 0.7f && v <= 1.4f) s.size = v;
-        else if (std::sscanf(line, " pieds = %f", &v) == 1 && v >= 0.20f && v <= 0.45f) s.feet = v;
+        char scene[32] = {};
+        unsigned race = 0, sex = 0;
+        if (std::sscanf(line, " taille.%u.%u = %f", &race, &sex, &v) == 3)
+        {
+            if (sex <= 1 && v >= 0.5f && v <= 2.0f && s.raceCount < Settings::kMaxRaces)
+                s.races[s.raceCount++] = { race, sex, v };
+        }
+        else if (std::sscanf(line, " pieds.%31[A-Za-z] = %f", scene, &v) == 2)
+        {
+            for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]) && i < Settings::kMaxScenes; ++i)
+                if (_stricmp(scene, kScenes[i].name) == 0 && v >= 0.15f && v <= 0.45f) s.sceneFeet[i] = v;
+        }
+        else if (std::sscanf(line, " taille = %f", &v) == 1 && v >= 0.7f && v <= 1.4f) s.size = v;
+        else if (std::sscanf(line, " pieds = %f", &v) == 1 && v >= 0.15f && v <= 0.45f) s.feet = v;
+    }
+
+    float Settings::SizeOf(uint32_t race, uint32_t sex) const
+    {
+        for (int i = raceCount - 1; i >= 0; --i)
+            if (races[i].race == race && races[i].sex == sex) return size * races[i].size;
+        return size;
+    }
+
+    float Settings::FeetOf(int scene, float normal) const
+    {
+        if (scene >= 0 && scene < kMaxScenes && sceneFeet[scene] > 0) return sceneFeet[scene];
+        return feet > 0 ? feet : normal;
     }
 
     const Settings& CurrentSettings() { return g_settings; }
@@ -111,6 +142,8 @@ namespace foreverui::framing
         { *which = "camera property (0x4C1290)"; return false; }
         if (std::memcmp(reinterpret_cast<const void*>(kModelTransform), kTransformOriginal, sizeof kTransformOriginal) != 0)
         { *which = "model transform (0x8251D0)"; return false; }
+        if (std::memcmp(reinterpret_cast<const void*>(kCameraMatrix), kCameraMatrixOriginal, sizeof kCameraMatrixOriginal) != 0)
+        { *which = "camera matrix (0x4BF0C0)"; return false; }
         return true;
     }
 
@@ -122,15 +155,25 @@ namespace foreverui::framing
         return 0;
     }
 
-    float DescentOf(uint32_t id, const float* out, float feet)
+    float DescentOf(uint32_t id, const float* out, const Settings&)
     {
+        if (id != 7) return 0;   // the frame's copy of the target (8) is never used by the game
         for (const Scene& s : kScenes)
+            if (const float k = ScaleTo(out, s.camera)) return k * s.descent;
+        return 0;
+    }
+
+    float TiltOf(const float* position, const float* target, const Settings& settings)
+    {
+        for (int i = 0; i < int(sizeof kScenes / sizeof kScenes[0]); ++i)
         {
-            const float k = ScaleTo(out, id == 7 ? s.camera : s.target);
+            const Scene& s = kScenes[i];
+            const float k = ScaleTo(position, s.camera);
             if (!k) continue;
-            // feet higher on screen than the table's: camera and target lower together
-            const float common = s.descent + (feet - kFeet) * s.perScreen;
-            return k * (id == 7 ? common : common + s.targetDescent);
+            const float kt = ScaleTo(target, s.target);
+            if (!kt || std::fabs(kt - k) > 0.01f * k || s.frozen) return 0;
+            const float feet = settings.FeetOf(i, s.feet);
+            return k * (s.tilt + (feet - s.feet) * s.perScreen);
         }
         return 0;
     }
@@ -145,7 +188,7 @@ namespace foreverui::framing
         const float scale = ScaleOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C));
         if (!model || !(scale > 0)) return;
         const float origin[3] = { 0, 0, 0 };
-        reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing, scale * g_settings.size);
+        reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing, scale * g_settings.SizeOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C)));
     }
 
     uintptr_t __cdecl CameraProperty(void* object, uint32_t id, float* out)
@@ -154,8 +197,24 @@ namespace foreverui::framing
         if ((id != 7 && id != 8) || !object || !out) return result;
         const uintptr_t frame = Read<uintptr_t>(kCreationFrame);
         if (!frame || Read<void*>(frame + 0x2A4) != object) return result;
-        const float descent = DescentOf(id, out, g_settings.feet);
+        const float descent = DescentOf(id, out, g_settings);
         out[2] -= descent;
+        return result;
+    }
+
+    uintptr_t __cdecl CameraMatrix(void* camera, void* out, uint32_t flag)
+    {
+        const uintptr_t frame = camera ? Read<uintptr_t>(kCreationFrame) : 0;
+        if (!frame || Read<void*>(frame + 0x2A4) != camera) return g_cameraMatrix(camera, out, flag);
+        // 0x4BECF0 points the view from the camera's fields: position +0x3C, target +0x64
+        float* position = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x3C);
+        float* target = reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(camera) + 0x64);
+        const float tilt = TiltOf(position, target, g_settings);
+        if (tilt == 0) return g_cameraMatrix(camera, out, flag);
+        const float keep = target[2];
+        target[2] = keep - tilt;          // for this call only: the camera is given back as it was
+        const uintptr_t result = g_cameraMatrix(camera, out, flag);
+        target[2] = keep;
         return result;
     }
 }
