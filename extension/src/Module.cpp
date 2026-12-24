@@ -26,6 +26,7 @@
 
 #include "Framing.hpp"
 #include "Functions.hpp"
+#include "Settings.hpp"
 #include "wxl/PluginApi.h"
 
 #include <cstddef>
@@ -53,6 +54,11 @@ namespace
         return function == reinterpret_cast<uintptr_t>(&foreverui::CycleCharCustomization)
             || function == reinterpret_cast<uintptr_t>(&foreverui::GetBarberShopStyleInfo)
             || function == reinterpret_cast<uintptr_t>(&foreverui::GetCharacterRace)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaInfo)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaSetting)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaChoice)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaSet)
+            || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaSave)
             || (g_framing && (function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetZoom)
                               || function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetDecor)));
     }
@@ -81,7 +87,15 @@ namespace
             }
         }
         else if (Names(toc, "FrameXML.toc"))
+        {
             reg("GetBarberShopStyleInfo", &foreverui::GetBarberShopStyleInfo);
+            // the Rendu tab of the Video window (Settings.hpp): the settings other extensions publish
+            reg("ForeverUI_SettingsInfo", &foreverui::settings::LuaInfo);
+            reg("ForeverUI_Setting", &foreverui::settings::LuaSetting);
+            reg("ForeverUI_SettingChoice", &foreverui::settings::LuaChoice);
+            reg("ForeverUI_SetSetting", &foreverui::settings::LuaSet);
+            reg("ForeverUI_SaveSettings", &foreverui::settings::LuaSave);
+        }
         return g_load(toc, addOn, md5, status);
     }
 
@@ -134,6 +148,8 @@ extern "C" __declspec(dllexport) const WXL_PluginInfo* __cdecl WXL_Query(void)
 extern "C" __declspec(dllexport) int __cdecl WXL_Load(const WXL_Api* api)
 {
     g_api = api;
+    if (api->structSize >= offsetof(WXL_Api, GetInterface) + sizeof(void*))
+        foreverui::settings::Init(api->GetInterface);
     if (api->structSize < offsetof(WXL_Api, HookAttach) + sizeof(void*))
     {
         api->Log(WXL_LOG_ERROR, kName, "not active: WarcraftXL too old (no HookAttach)");

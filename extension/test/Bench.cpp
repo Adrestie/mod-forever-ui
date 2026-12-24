@@ -28,6 +28,8 @@
 #include "../src/Framing.hpp"
 #include "../src/FramingTable.hpp"
 #include "../src/Functions.hpp"
+#include "../src/Settings.hpp"
+#include "../include/ForeverSettings.h"
 
 #include <windows.h>
 
@@ -57,6 +59,16 @@ namespace
     void __cdecl PushInteger(State* L, int v)
     { char b[64]; snprintf(b, sizeof b, "int:%d", v); Out(L, b); }
     void __cdecl PushNil(State* L) { Out(L, "nil"); }
+    int __cdecl IsString(State* L, int i)
+    { return i >= 1 && i <= int(L->args.size()) && (L->args[i - 1].kind == 4 || L->args[i - 1].kind == 3); }
+    const char* __cdecl ToLString(State* L, int i, size_t* len)
+    {
+        if (!IsString(L, i)) return nullptr;
+        Value& v = L->args[i - 1];
+        if (v.kind == 3) { char b[64]; snprintf(b, sizeof b, "%.14g", v.number); v.text = b; }
+        if (len) *len = v.text.size();
+        return v.text.c_str();
+    }
     void __cdecl PushString(State* L, const char* s) { Out(L, (std::string("'") + (s ? s : "(null)") + "'").c_str()); }
     void __cdecl LuaError(State* L, const char*, ...) { ++L->errors; Out(L, "ERROR"); }
 
@@ -175,6 +187,8 @@ namespace
         Jump(0x0084E2D0, reinterpret_cast<const void*>(&PushInteger));
         Jump(0x0084E280, reinterpret_cast<const void*>(&PushNil));
         Jump(0x0084E350, reinterpret_cast<const void*>(&PushString));
+        Jump(0x0084DF60, reinterpret_cast<const void*>(&IsString));
+        Jump(0x0084E0E0, reinterpret_cast<const void*>(&ToLString));
         Jump(0x0084F280, reinterpret_cast<const void*>(&LuaError));
         Jump(0x004038F0, reinterpret_cast<const void*>(&ActivePlayer));
         Jump(0x007F6990, reinterpret_cast<const void*>(&Cost));
@@ -855,6 +869,100 @@ namespace
     }
 }
 
+namespace fake
+{
+    // a fake extension publishing "forever.settings.fog" v1: three settings, one refused value,
+    // a status, a dependency, a derived quality, a list
+    float g_v[4] = { 1, 1, 0, 2 };
+    uint32_t g_rev = 7;
+    int g_saves = 0;
+    const char* const kChoices[3] = { "Basse", "Moyenne", "Haute" };
+    const ForeverSetting kSet[4] = {
+        { sizeof(ForeverSetting), "bloom", "Bloom (Forever)", "Lueur des sources", FOREVER_TYPE_BOOL, 0, 1, 1, 1, nullptr, 0, FOREVER_NOW, FOREVER_RENDER, "Brume et lumière", FOREVER_MAIN, nullptr, 0 },
+        { sizeof(ForeverSetting), "bloom_force", "Force du bloom", nullptr, FOREVER_TYPE_FLOAT, 0, 3, 0.05f, 1, nullptr, 0, FOREVER_NOW, FOREVER_RENDER, "Brume et lumière", FOREVER_MAIN, "bloom", 0 },
+        { sizeof(ForeverSetting), "ombres_terrain", "Ombres du terrain", nullptr, FOREVER_TYPE_BOOL, 0, 1, 1, 0, nullptr, 0, FOREVER_NOW, FOREVER_RENDER, "Ombres", FOREVER_MAIN, nullptr, 0 },
+        { sizeof(ForeverSetting), "qualite", "Qualité générale", nullptr, FOREVER_TYPE_LIST, 0, 2, 1, 2, kChoices, 3, FOREVER_NOW, FOREVER_PERFORMANCE, "Qualité", FOREVER_MAIN, nullptr, FOREVER_FLAG_DERIVED },
+    };
+    int Index(const char* k) { for (int i = 0; i < 4; ++i) if (!strcmp(kSet[i].key, k)) return i; return -1; }
+    int32_t __cdecl Count() { return 4; }
+    const ForeverSetting* __cdecl Describe(int32_t i) { return i >= 0 && i < 4 ? &kSet[i] : nullptr; }
+    float __cdecl Get(const char* k) { const int i = Index(k); return i < 0 ? 0 : g_v[i]; }
+    int32_t __cdecl Set(const char* k, float v)
+    {
+        const int i = Index(k);
+        if (i < 0 || v < kSet[i].min || v > kSet[i].max) return 0;   // refused: out of bounds
+        g_v[i] = v; return 1;
+    }
+    void __cdecl Save() { ++g_saves; }
+    const char* __cdecl Status(const char* k) { return !strcmp(k, "ombres_terrain") ? "Demande la qualité des ombres 5" : nullptr; }
+    uint32_t __cdecl Revision() { return g_rev; }
+    int32_t __cdecl Override(const char*, float) { return 0; }
+    void __cdecl ClearOverrides() {}
+    ForeverSettingsApi g_api = { sizeof(ForeverSettingsApi), "Brouillard et rayons (Forever)", Count, Describe, Get, Set, Save, Status, Revision, Override, ClearOverrides };
+    ForeverSettingsApi g_old = { offsetof(ForeverSettingsApi, Save), "trop ancienne", Count, Describe, Get, Set, nullptr, nullptr, nullptr, nullptr, nullptr };
+    int g_mode = 0;   // 0 published v1, 1 absent, 2 published with a short table
+    void* __cdecl GetInterface(const char* name, uint32_t version)
+    {
+        if (g_mode == 1 || version != FOREVER_SETTINGS_VERSION) return nullptr;
+        if (!strcmp(name, "forever.settings.fog")) return g_mode == 2 ? static_cast<void*>(&g_old) : static_cast<void*>(&g_api);
+        return nullptr;
+    }
+}
+
+int Settings()
+{
+    int failed = 0, passed = 0;
+    auto run = [](foreverui::settings::GetInterfaceFn, int (__cdecl* fn)(void*), std::vector<Value> args) {
+        State L; L.args = args; const int n = fn(&L); return std::to_string(n) + ":" + L.out;
+    };
+    auto check = [&](const std::string& got, const std::string& want, const char* what) {
+        const bool ok = got == want;
+        printf("%s %s -> %s\n", ok ? "ok  " : "FAIL", what, got.c_str());
+        if (!ok) { printf("     want %s\n", want.c_str()); ++failed; } else ++passed;
+    };
+    using namespace foreverui::settings;
+    Fakes();
+    Init(nullptr);
+    check(run(nullptr, &LuaInfo, { S("fog") }), "1:nil ", "no GetInterface: nil");
+    Init(&fake::GetInterface);
+    check(run(nullptr, &LuaInfo, { S("fog") }), "3:'Brouillard et rayons (Forever)' 4 7 ", "info: title, count, revision");
+    check(run(nullptr, &LuaInfo, { S("eau") }), "1:nil ", "absent extension: nil");
+    check(run(nullptr, &LuaInfo, { S("fog.x") }), "1:nil ", "bad id: nil");
+    check(run(nullptr, &LuaInfo, { N(1) }), "1:nil ", "number id: nil");
+    check(run(nullptr, &LuaInfo, {}), "1:nil ", "no id: nil");
+    fake::g_mode = 1;
+    check(run(nullptr, &LuaInfo, { S("fog") }), "1:nil ", "unpublished: nil");
+    fake::g_mode = 2;
+    check(run(nullptr, &LuaInfo, { S("fog") }), "1:nil ", "short table (older layout): nil");
+    fake::g_mode = 0;
+    check(run(nullptr, &LuaSetting, { S("fog"), N(2) }),
+          "17:'bloom_force' 'Force du bloom' nil 1 0 3 0.05000000074505806 1 1 0 0 'Brume et lumière' 0 'bloom' nil nil 0 ",
+          "setting 2: fields, dependency on bloom");
+    check(run(nullptr, &LuaSetting, { S("fog"), N(3) }),
+          "17:'ombres_terrain' 'Ombres du terrain' nil 0 0 1 1 0 0 0 0 'Ombres' 0 nil nil 'Demande la qualité des ombres 5' 0 ",
+          "setting 3: status");
+    check(run(nullptr, &LuaSetting, { S("fog"), N(4) }),
+          "17:'qualite' 'Qualité générale' nil 3 0 2 1 2 2 0 1 'Qualité' 0 nil 1 nil 3 ",
+          "setting 4: list, derived");
+    check(run(nullptr, &LuaSetting, { S("fog"), N(0) }), "1:nil ", "setting 0: nil");
+    check(run(nullptr, &LuaSetting, { S("fog"), N(5) }), "1:nil ", "setting 5: nil");
+    check(run(nullptr, &LuaSetting, { S("fog"), N(1.5) }), "1:nil ", "setting 1.5: nil");
+    check(run(nullptr, &LuaChoice, { S("fog"), N(4), N(3) }), "1:'Haute' ", "choice 3 of the list");
+    check(run(nullptr, &LuaChoice, { S("fog"), N(4), N(4) }), "1:nil ", "choice 4: nil");
+    check(run(nullptr, &LuaChoice, { S("fog"), N(1), N(1) }), "1:nil ", "choice of a checkbox: nil");
+    check(run(nullptr, &LuaSet, { S("fog"), S("bloom_force"), N(2.35) }), "2:1 2.3499999046325684 ", "set accepted, value kept unrounded");
+    check(run(nullptr, &LuaSet, { S("fog"), S("bloom_force"), N(4) }), "2:nil 2.3499999046325684 ", "set refused: nil, value kept");
+    check(run(nullptr, &LuaSet, { S("fog"), S("inconnue"), N(1) }), "1:nil ", "unknown key: nil, Set not called");
+    check(run(nullptr, &LuaSet, { S("fog"), S("bloom") }), "1:nil ", "no value: nil");
+    fake::g_rev = 8;
+    check(run(nullptr, &LuaInfo, { S("fog") }), "3:'Brouillard et rayons (Forever)' 4 8 ", "revision follows F9");
+    { const std::string r = run(nullptr, &LuaSave, { S("fog") }); check(r + std::to_string(fake::g_saves), "1:1 1", "save calls Save once"); }
+    fake::g_mode = 2;
+    { const std::string r = run(nullptr, &LuaSave, { S("fog") }); check(r + std::to_string(fake::g_saves), "1:nil 1", "save on a short table: nil, Save not called"); }
+    printf("%d checks passed, %d failed\n", passed, failed);
+    return failed ? 1 : 0;
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3) { printf("bench.exe extension|patch <Wow.exe>\n"); return 2; }
@@ -862,6 +970,11 @@ int main(int argc, char** argv)
     if (argc < 3) { printf("bench.exe extension|patch <Wow.exe>\n"); return 2; }
     const bool patch = strcmp(argv[1], "patch") == 0;
     if (!Map(argv[2])) { printf("cannot read %s\n", argv[2]); return 2; }
+    if (strcmp(argv[1], "settings") == 0)
+    {
+        setvbuf(stdout, nullptr, _IONBF, 0);
+        return Settings();
+    }
     if (strcmp(argv[1], "framing") == 0)
     {
         setvbuf(stdout, nullptr, _IONBF, 0);
