@@ -287,6 +287,9 @@ def decors(c, cal, scenes, races):
             # too (UI_Human 0.97, UI_BloodElf 0.97, UI_Tauren 1.04, UI_Draenei 0.80, others 1.00)
             if b != 1.0:
                 b /= r['old_bone']
+            # races kept at today's size until a screenshot confirms (draenei: -24 % on an uncertain gap)
+            if r['nom'] in cal.get('os_attache_creation', {}).get('sans_os', []):
+                b = 1.0
             k = 1.0
             for _ in range(60):
                 t, pf, top = place(a, r, k * b)
