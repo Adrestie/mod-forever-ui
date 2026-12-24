@@ -20,8 +20,11 @@ local R = { exts = { "image", "fog", "couleurs" }, comma = { frFR = true, deDE =
 ForeverUI.Rendu = R
 
 -- Numbers kept in a table: Lua 5.1 allows at most 60 upvalues per function.
-local N = { row = 30, head = 26, labelX = 14, controlX = 300, slider = 170, valueW = 60,
-	top = -58, bottom = 14, right = -30, watch = 0.25, maxFPS = 200, fpsStep = 5, shadowMax = 5 }
+-- Columns are computed from the real width of the scrolled area (layout): labels from labelX,
+-- controls from one left edge for checkboxes, sliders and dropdowns, pad short of the right edge.
+local N = { row = 30, head = 26, labelX = 14, gap = 16, pad = 8, valueGap = 8, sliderMin = 90, check = 26,
+	menuEdge = 16, menuRight = 17, menuText = 13, top = -58, bottom = 14, right = -30, watch = 0.25,
+	maxFPS = 200, fpsStep = 5, shadowMax = 5 }
 
 local TYPE_BOOL, TYPE_FLOAT, TYPE_INT, TYPE_LIST = 0, 1, 2, 3
 
@@ -178,12 +181,26 @@ R.scroll, R.content = scroll, content
 
 -- the scroll bar moves by whole rows (ScrollBar.lua rounds every offset)
 local bar = ForeverUI.CreateScrollBar("ForeverUIVideoOptionsRenduScrollBar", panel, scroll)
-bar.onScroll = function(offset) scroll:SetVerticalScroll(offset * N.row) end
+local clipRows
+bar.onScroll = function(offset)
+	if CloseDropDownMenus then CloseDropDownMenus() end
+	scroll:SetVerticalScroll(offset * N.row)
+	clipRows()
+end
 scroll:EnableMouseWheel(true)
 scroll:SetScript("OnMouseWheel", function(_, delta)
 	if bar:IsShown() then bar:MoveTo(bar.offset - delta) end
 end)
 R.bar = bar
+
+-- measures texts in the fonts of the rows
+local measure = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+measure:Hide()
+local function textWidth(text, font)
+	measure:SetFontObject(font)
+	measure:SetText(text or "")
+	return measure:GetStringWidth() or 0
+end
 
 local empty = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 empty:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 16, 16)
@@ -255,13 +272,14 @@ local function newRow(i)
 	row.label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.label:SetPoint("LEFT", row, "LEFT", N.labelX, 0)
 	row.label:SetJustifyH("LEFT")
+	-- a label too long for its column goes on two lines
+	row.label:SetHeight(N.row)
 	row.head = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	row.head:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 4, 4)
 
 	local check = CreateFrame("CheckButton", row:GetName() .. "Check", row)
 	check:SetWidth(26)
 	check:SetHeight(26)
-	check:SetPoint("LEFT", row, "LEFT", N.controlX, 0)
 	check:SetScript("OnClick", function(self)
 		if updating then return end
 		write(row.entry, self:GetChecked() and 1 or 0)
@@ -273,9 +291,7 @@ local function newRow(i)
 
 	local slider = CreateFrame("Slider", row:GetName() .. "Slider", row)
 	slider:SetOrientation("HORIZONTAL")
-	slider:SetWidth(N.slider)
 	slider:SetHeight(17)
-	slider:SetPoint("LEFT", row, "LEFT", N.controlX + 4, 0)
 	slider:EnableMouse(true)
 	slider:SetScript("OnValueChanged", function(self, v)
 		if updating then return end
@@ -290,17 +306,70 @@ local function newRow(i)
 	row.slider = slider
 	row.value = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.value:SetPoint("LEFT", slider, "RIGHT", 10, 0)
-	row.value:SetWidth(N.valueW)
 	row.value:SetJustifyH("LEFT")
 
 	local menu = CreateFrame("Frame", row:GetName() .. "Menu", row, "UIDropDownMenuTemplate")
-	menu:SetPoint("LEFT", row, "LEFT", N.controlX - 16, -2)
 	menu.foreverStyle = 2
-	if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(menu, N.slider) end
 	if Settings and _G[menu:GetName() .. "Button"] and _G[menu:GetName() .. "Middle"] then Settings.Menu(menu) end
 	row.menu = menu
 	return row
 end
+
+-- Columns from the scrolled area's width: the label column as wide as the longest label, the
+-- controls in the rest, at least as wide as the widest choice (with the dropdown's text margins)
+-- and as a short slider with its widest value. Labels wrap if both do not fit.
+local function columns(entries)
+	local width = scroll:GetWidth() or 0
+	local label, value, choice = 0, 0, 0
+	for _, e in ipairs(entries) do
+		label = math.max(label, textWidth(e.label, GameFontHighlightSmall))
+		if e.kind == TYPE_LIST then
+			for _, c in ipairs(e.choices) do choice = math.max(choice, textWidth(c, GameFontNormalSmall)) end
+		elseif e.kind ~= TYPE_BOOL then
+			for _, v in ipairs({ e.min, e.max, e.def or e.min, e.value or e.min }) do
+				value = math.max(value, textWidth(valueText(e, v), GameFontHighlightSmall))
+			end
+		end
+	end
+	value = math.ceil(value) + 2
+	local need = math.max(math.ceil(choice) + 2 * N.menuText + 4, N.sliderMin + N.valueGap + value, N.check)
+	local right = width - N.pad
+	local left = N.labelX + math.ceil(label) + N.gap
+	if right - left < need then left = right - need end
+	return { left = left, right = right, label = left - N.gap - N.labelX, value = value,
+		slider = right - left - N.valueGap - value }
+end
+
+-- Puts the label and controls of a row on the columns.
+local function place(row, c)
+	row.label:SetWidth(c.label)
+	row.check:ClearAllPoints()
+	row.check:SetPoint("LEFT", row, "LEFT", c.left, 0)
+	row.slider:ClearAllPoints()
+	row.slider:SetPoint("LEFT", row, "LEFT", c.left, 0)
+	row.slider:SetWidth(c.slider)
+	row.value:SetWidth(c.value)
+	-- the dropdown's button runs from menuEdge after its frame to menuRight before its end
+	-- (frame width: UIDropDownMenu_SetWidth's width + 2 x 25), 2 below the frame's top
+	-- (Left texture at +17, button at -19 from it): 25 high, it sits 3 under the row's top
+	row.menu:ClearAllPoints()
+	row.menu:SetPoint("TOPLEFT", row, "TOPLEFT", c.left - N.menuEdge, -1)
+	if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(row.menu, c.right - c.left + N.menuEdge + N.menuRight - 50) end
+end
+
+-- Only whole rows show (the others would be cut by the scrolled area); dropdowns in the lower
+-- half open upward.
+function clipRows()
+	local offset, visible = bar.offset or 0, R.visible or 0
+	for i, row in ipairs(R.rows) do
+		if row.inUse then
+			local p = i - 1 - offset
+			if p >= 0 and p < visible then row:Show() else row:Hide() end
+			row.menu.foreverUp = (p >= math.ceil(visible / 2)) or nil
+		end
+	end
+end
+R.clipRows = clipRows
 
 -- Draws the rows over R.entries: a heading before each new group.
 local function layout()
@@ -313,9 +382,13 @@ local function layout()
 		end
 		lines[#lines + 1] = e
 	end
+	local c = columns(R.entries)
+	R.columns = c
 	for i, line in ipairs(lines) do
 		local row = R.rows[i] or newRow(i)
 		R.rows[i] = row
+		row.inUse = true
+		place(row, c)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
 		row:SetPoint("RIGHT", scroll, "RIGHT", 0, 0)
@@ -360,7 +433,7 @@ local function layout()
 		y = y + N.row
 		k = i
 	end
-	for i = k + 1, #R.rows do R.rows[i]:Hide() end
+	for i = k + 1, #R.rows do R.rows[i].inUse = nil R.rows[i]:Hide() end
 	content:SetHeight(math.max(1, y))
 	content:SetWidth(math.max(1, (scroll:GetWidth() or 0)))
 	-- no extension: only the frame rate limits are listed
@@ -368,9 +441,11 @@ local function layout()
 	for _, e in ipairs(R.entries) do if e.ext then any = true end end
 	if any then empty:Hide() else empty:Show() end
 	local visible = math.floor(((scroll:GetHeight() or 0) / N.row) + 0.0001)
+	R.visible = visible
 	bar:Configure(#lines, visible, math.min(bar.offset or 0, math.max(0, #lines - visible)))
 	if #lines > visible then bar:Show() else bar:Hide() end
 	scroll:SetVerticalScroll((bar.offset or 0) * N.row)
+	clipRows()
 end
 
 -- Paints values, greying and statuses, without writing anything.
@@ -378,7 +453,7 @@ function R.paint()
 	updating = true
 	for _, row in ipairs(R.rows) do
 		local e = row.entry
-		if row:IsShown() and e and e.kind then
+		if row.inUse and e and e.kind then
 			local need = e.needs and R.byKey[e.ext .. "." .. e.needs]
 			local active = not (need and (need.value or 0) == 0)
 			local color = e.status and { 1, 0.45, 0.45 } or (active and { 1, 1, 1 } or { 0.5, 0.5, 0.5 })
@@ -497,6 +572,10 @@ end
 panel:SetScript("OnShow", function()
 	R.shape = nil
 	readAll(false)
+end)
+-- another tab, or the window closing: an open list closes
+panel:SetScript("OnHide", function()
+	if CloseDropDownMenus then CloseDropDownMenus() end
 end)
 
 -- an open tab follows F9 (Revision changes)

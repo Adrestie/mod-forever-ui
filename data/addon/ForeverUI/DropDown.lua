@@ -393,7 +393,12 @@ if hooksecurefunc and type(ToggleDropDownMenu) == "function" then
 			fitWidth(list)
 			if level == 1 and opener.foreverButton and opener.displayMode ~= "MENU" then
 				list:ClearAllPoints()
-				list:SetPoint("TOPLEFT", opener.foreverButton, "BOTTOMLEFT", 0, 0)
+				-- foreverUp: a dropdown low in its window (Rendu.lua) opens upward
+				if opener.foreverUp then
+					list:SetPoint("BOTTOMLEFT", opener.foreverButton, "TOPLEFT", 0, 0)
+				else
+					list:SetPoint("TOPLEFT", opener.foreverButton, "BOTTOMLEFT", 0, 0)
+				end
 			end
 		end
 		if opener.foreverPaint then

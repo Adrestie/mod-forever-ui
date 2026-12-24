@@ -267,7 +267,7 @@ ForeverUI.AddTexts("esES", {
 	GUILD_EDIT_TEXT = "Editar",
 	GUILD_NO_EVENTS = "No hay eventos de hermandad.",
 	RENDER_TAB = "Renderizado",
-	RENDER_SUBTITLE = "Calidad de imagen y rendimiento. Los grupos de abajo vienen de las extensiones gráficas instaladas.",
+	RENDER_SUBTITLE = "Calidad de imagen y rendimiento.",
 	RENDER_FPS_GROUP = "Fotogramas por segundo",
 	RENDER_MAX_FPS = "Límite de fotogramas",
 	RENDER_MAX_FPS_BK = "Límite en segundo plano",

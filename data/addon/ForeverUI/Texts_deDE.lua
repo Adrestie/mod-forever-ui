@@ -267,7 +267,7 @@ ForeverUI.AddTexts("deDE", {
 	GUILD_EDIT_TEXT = "Bearbeiten",
 	GUILD_NO_EVENTS = "Keine Gildenereignisse.",
 	RENDER_TAB = "Darstellung",
-	RENDER_SUBTITLE = "Bildqualität und Leistung. Die Gruppen unten stammen von den installierten Grafikerweiterungen.",
+	RENDER_SUBTITLE = "Bildqualität und Leistung.",
 	RENDER_FPS_GROUP = "Bilder pro Sekunde",
 	RENDER_MAX_FPS = "Bildratenbegrenzung",
 	RENDER_MAX_FPS_BK = "Bildrate im Hintergrund",

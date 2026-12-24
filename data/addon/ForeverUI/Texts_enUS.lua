@@ -267,7 +267,7 @@ ForeverUI.AddTexts("enUS", {
 	GUILD_EDIT_TEXT = "Edit",
 	GUILD_NO_EVENTS = "No guild events.",
 	RENDER_TAB = "Rendering",
-	RENDER_SUBTITLE = "Picture quality and performance. The groups below come from the installed graphics extensions.",
+	RENDER_SUBTITLE = "Picture quality and performance.",
 	RENDER_FPS_GROUP = "Frame rate",
 	RENDER_MAX_FPS = "Frame rate limit",
 	RENDER_MAX_FPS_BK = "Background frame rate limit",
