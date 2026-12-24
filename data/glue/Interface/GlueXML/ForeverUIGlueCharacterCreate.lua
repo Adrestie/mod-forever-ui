@@ -1350,6 +1350,73 @@ local function optionOf(i)
 	return modern and modern.options[modern.offset + i]
 end
 
+-- The options open now depend on the other choices (wxl-modern-char Look.cpp, Open): after a
+-- change the list is read again and options can come or go, above as below. The list keeps its
+-- place on the screen: the option changed from a row (modern.anchor) stays on that row, else the
+-- top row's option stays on top; bounded when the list gets shorter. It goes back to the top
+-- for another race, sex or class, and on arriving at the page (showMode).
+-- one local for these (Lua 5.1: 200 locals in the main function)
+local place = {}
+function place.who()
+	local _, _, class = GetSelectedClass()
+	return tostring(GetSelectedRace()) .. ":" .. tostring(GetSelectedSex()) .. ":" .. tostring(class)
+end
+
+-- Puts back into new, at its place in old, an option that left the list
+function place.putBack(old, new, option)
+	local at = 1
+	for _, o in ipairs(old) do
+		if o == option then
+			break
+		end
+		for j, n in ipairs(new) do
+			if n == o then
+				at = j + 1
+			end
+		end
+	end
+	table.insert(new, at, option)
+end
+
+-- Sets modern.offset so the reference option keeps its row in the new list; returns the list.
+-- Options that left from above the reference come back (with their single choice) when the list
+-- cannot move down to make up for them (already at its top), so the row never moves.
+function place.list(old, new)
+	local keep = modern.anchor
+	if not keep and old and old[modern.offset + 1] then
+		keep = { option = old[modern.offset + 1], row = 1 }
+	end
+	if not (keep and old) then
+		return new
+	end
+	local function find(list, option)
+		for j, o in ipairs(list) do
+			if o == option then
+				return j
+			end
+		end
+	end
+	if not find(new, keep.option) then
+		place.putBack(old, new, keep.option)
+	end
+	local j = find(new, keep.option)
+	if j < keep.row then
+		-- the closest options that left above, nearest first
+		local i = find(old, keep.option) or 1
+		for k = i - 1, 1, -1 do
+			if j >= keep.row then
+				break
+			end
+			if not find(new, old[k]) then
+				place.putBack(old, new, old[k])
+				j = find(new, keep.option)
+			end
+		end
+	end
+	modern.offset = math.max(0, j - keep.row)
+	return new
+end
+
 -- Reads ModernLook_State; true when the revision changed since the last read
 local function readLook()
 	if not look.open then
@@ -1362,7 +1429,13 @@ local function readLook()
 	look.revision = revision
 	if G.Truthy(revision) and G.Truthy(isModern) then
 		modern = modern or { offset = 0 }
-		modern.options = (modern.keep and modern.options) or modernOptions()
+		local who = place.who()
+		if modern.who ~= who then
+			modern.who, modern.offset, modern.anchor, modern.options = who, 0, nil, nil
+		end
+		if not modern.keep then
+			modern.options = place.list(modern.options, modernOptions())
+		end
 	else
 		modern = nil
 	end
@@ -1376,6 +1449,7 @@ randomAppearance:SetPoint("TOPLEFT", container, "TOPLEFT", 12, -12)
 local refreshSettings
 randomAppearance:SetScript("OnClick", function()
 	if modern and ModernLook_Random then
+		modern.anchor = nil
 		ModernLook_Random()
 	else
 		CharacterCreate_Randomize()
@@ -1489,6 +1563,7 @@ local function stepSetting(i, backward)
 	if modern then
 		local option = optionOf(i)
 		if option then
+			modern.anchor = { option = option, row = i }
 			ModernLook_Turn(option, backward and -1 or 1)
 		end
 	elseif backward then
@@ -1789,6 +1864,7 @@ local function goTo(i, target)
 		-- from the look held when the list opened: a choice can move other options with it
 		local option, at = optionOf(i), index(i)
 		if option and at and target then
+			modern.anchor = { option = option, row = i }
 			if ModernLook_Restore then
 				ModernLook_Restore()
 				at = index(i) or at
@@ -2273,7 +2349,7 @@ settingsBar:Hide()
 settingsBar.onScroll = function(position)
 	if modern and modern.offset ~= position then
 		closeMenu(false)
-		modern.offset = position
+		modern.offset, modern.anchor = position, nil
 		refreshSettings()
 	end
 end
@@ -2736,6 +2812,10 @@ local function showMode(mode)
 	if one then
 		CharacterCreateNameEdit:ClearFocus()
 	else
+		-- arriving at the page: the list from its top
+		if modern and forward ~= mode then
+			modern.offset, modern.anchor = 0, nil
+		end
 		refreshSettings()
 	end
 	setNavText(backButton, BACK)
