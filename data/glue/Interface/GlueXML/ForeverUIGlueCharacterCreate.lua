@@ -1494,6 +1494,17 @@ local function updateDressButton()
 	G.SetShown(dressButton, can)
 	paintDress()
 end
+-- Arriving at the customization page the character is shown without its equipment, the button
+-- lit; back on the races and classes page it is dressed again (Maitre, 24/12/2026 15:36). The
+-- extension keeps the choice through race, sex and class changes (OnDressNew).
+local function dressFor(page)
+	if ModernLook_SetDressed and look.open then
+		dressButton.undressed = not G.Truthy(ModernLook_SetDressed(page == 1 and 1 or 0))
+	else
+		dressButton.undressed = nil
+	end
+	updateDressButton()
+end
 dressButton:SetScript("OnClick", function(self)
 	PlaySound("igMainMenuOptionCheckBoxOn")
 	local result = ModernLook_SetDressed(dressed() and 0 or 1)
@@ -2806,6 +2817,9 @@ local function showMode(mode)
 	G.SetShown(character, not one)
 	if one or forward ~= mode then
 		resetZoom()
+	end
+	if forward ~= mode then
+		dressFor(mode)
 	end
 	G.SetShown(CharacterCreateNameEdit, not one)
 	G.SetShown(randomName, ALLOW_RANDOM_NAME_BUTTON and true or false)
