@@ -131,11 +131,16 @@ def build(data):
         dt = math.dist(v[1], v[2])
         scenes[s] = dict(P=P, T=T, A=A, fov=fov, d=d, t=t, v=v, per=2 * dt * math.tan(VF * fov / 2),
                          feet=y(v, 0, 1), tilt=pitch(P, T) - pitch(v[1], v[2]), frozen=s in cal['figes']['decors'])
-    races = []
+    races, old_bones = [], {}
     for r in rows:
         s = SCENE_BY_RACE.get(r['race']) or scene_of[r['nom']]; sc = scenes[s]; v = sc['v']
         frozen = r['race'] in cal['figes']['races']
         g = gap.get((r['nom'], r['sexe'])) or gap.get((cal['parente'].get(r['nom'], ''), r['sexe'])) or 1.0
+        # the old decor where that gap (or, without one, the validated size) was seen: the game gave
+        # the character its attachment bone's scale there too, and the gap holds it
+        src = r['nom'] if (r['nom'], r['sexe']) in gap else cal['parente'].get(r['nom'], r['nom'])
+        if (src, r['sexe']) not in gap: src = r['nom']
+        seen_in = scene_of.get(src, scene_of.get(r['nom']))
         if frozen:
             k = old['echelles'][str(r['race'])][r['sexe']]
         else:
@@ -145,7 +150,8 @@ def build(data):
             for _ in range(60):
                 k *= want / max(1e-6, (y(v, r['sommet'], k) - y(v, r['pieds'], k)) * g)
         pf = y(v, r['pieds'], k)
-        races.append(dict(r, scene=s, scale=k, gap=g, feet=pf, top=pf + (y(v, r['sommet'], k) - pf) * g, fixed=frozen))
+        races.append(dict(r, scene=s, scale=k, gap=g, feet=pf, top=pf + (y(v, r['sommet'], k) - pf) * g, fixed=frozen,
+                          old_bone=old_bones.setdefault(seen_in, old_bone(c, seen_in))))
     return scenes, races
 
 
@@ -277,6 +283,10 @@ def decors(c, cal, scenes, races):
         for r in members:
             b = bone if (which == 'toutes' or (which == 'Horde' and faction == 'Horde')
                          or (which == 'quatre' and 44 <= r['race'] <= 51)) else 1.0
+            # the gap (or the validated size) was seen in an old decor whose bone the game applied
+            # too (UI_Human 0.97, UI_BloodElf 0.97, UI_Tauren 1.04, UI_Draenei 0.80, others 1.00)
+            if b != 1.0:
+                b /= r['old_bone']
             k = 1.0
             for _ in range(60):
                 t, pf, top = place(a, r, k * b)
@@ -321,6 +331,11 @@ SELECT_TURN = dict(ui_worgen=-16.0)
 # feet higher on screen than today, the head where it is: the view raised less, the decor's empty top not
 # shown (the character at 94 % of today's size)
 SELECT_FEET = dict(ui_lightforgeddraenei=0.162)
+
+
+def old_bone(c, s):
+    """Attachment 0's bone scale in an old decor UI_<s> (before Midnight's, 23/12/2026 05:32)."""
+    return attach_scale(c.read('Interface\\Glues\\Models\\UI_%s\\UI_%s.m2' % (s, s)))
 
 
 def attach_scale(m):

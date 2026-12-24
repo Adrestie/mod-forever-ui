@@ -225,6 +225,7 @@
  },
  "os_attache_creation": {
   "note": "échelle de l'os d'attache 0 des décors de création (ui_horde 1,185, ui_alliance 1,044), que le jeu donne au personnage : divisée de l'échelle de chaque race. races : toutes, Horde, quatre (44 à 51) ou aucune (24/12/2026, choix du coordinateur attendu)",
-  "races": "quatre"
+  "races": "quatre",
+  "note_os_ancien": "l'écart mesuré (ou la taille validée) a été vu dans un ancien décor dont le jeu appliquait aussi l'os (UI_Human 0,97, UI_BloodElf 0,97, UI_Tauren 1,04, UI_Draenei 0,80, autres 1,00) : l'échelle est multipliée par cet os ancien"
  }
 }
