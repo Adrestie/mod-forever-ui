@@ -222,5 +222,9 @@
   "note": "sommet compris (bois, coiffure)",
   "defaut": 0.97,
   "HighmountainTauren": 0.98
+ },
+ "os_attache_creation": {
+  "note": "échelle de l'os d'attache 0 des décors de création (ui_horde 1,185, ui_alliance 1,044), que le jeu donne au personnage : divisée de l'échelle de chaque race. races : toutes, Horde, quatre (44 à 51) ou aucune (24/12/2026, choix du coordinateur attendu)",
+  "races": "quatre"
  }
 }

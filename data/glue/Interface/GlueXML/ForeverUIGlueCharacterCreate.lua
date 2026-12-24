@@ -695,7 +695,15 @@ local function arrangeRaces(col, n, two)
 		local below = colTop - racesTop
 		local tail = 794 - (below + 6 * RACE_SIZE + 5 * 18)
 		local height = (count > 0) and (count * size + (count - 1) * gap) or 0
-		col.banner.rect:SetHeight(math.max(794, (below + height + tail * scale) / scale))
+		local h = math.max(794, (below + height + tail * scale) / scale)
+		-- half a row more below the last button (Maitre, 24/12/2026), less where the visible
+		-- point (22 transparent texels above the rect's bottom) would come within 8 of Back's top
+		local more = size / 2
+		if backButtonTop then
+			local point = colTop - (h - 22) * scale
+			more = math.min(more, point - backButtonTop - 8)
+		end
+		col.banner.rect:SetHeight(h + math.max(0, more) / scale)
 	end
 	for r, row in ipairs(rows) do
 		for k, i in ipairs(row) do
@@ -2254,9 +2262,12 @@ end
 -- All lists are recomputed each time: without the engine this is instant.
 -- Modern models: the list scrolls with the wheel over the panel or its bar (MinimalScrollBar)
 local settingsBar = G.MinimalBar(settings)
-settingsBar:SetPoint("TOPLEFT", settings, "TOPRIGHT", 14, -ROW_H)
-settingsBar:SetPoint("BOTTOMLEFT", settings, "BOTTOMRIGHT", 14, 0)
+-- inside the panel's frame: from 12 to 4 left of its right edge (container -10 - 2), between the
+-- rows' arrows and the bronze border; at +14 it hung outside the frame (Maitre, 24/12/2026)
+settingsBar:SetPoint("TOPLEFT", settings, "TOPRIGHT", -2, -ROW_H)
+settingsBar:SetPoint("BOTTOMLEFT", settings, "BOTTOMRIGHT", -2, 0)
 settingsBar.step = 1
+settingsBar.whole = true
 settingsBar.hideIfUnneeded = true
 settingsBar:Hide()
 settingsBar.onScroll = function(position)

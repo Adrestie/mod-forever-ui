@@ -269,13 +269,20 @@ def decors(c, cal, scenes, races):
         out_scenes[name] = dict(P=P, T=T, A=A, fov=fov, d=0.0, t=t0, v=v0, per=2 * math.dist(E, v0[2]) * math.tan(VF * fov / 2),
                                 feet=FEET, tilt=pitch(P, T) - pitch(E, v0[2]), frozen=False, move=(a * u[0], a * u[1], 0.0),
                                 distance=(math.dist(P, mid), math.dist(E, mid)), m2=m, decor=True, turn=math.radians(TURN[faction]))
+        # the game hangs the character on attachment 0 and gives it that bone's scale (ui_horde 1.185,
+        # ui_alliance 1.044; found 24/12/2026 on Maitre's screenshots, as on the list the day before): the
+        # camera stays where the reference race at size 1 put it, each race's scale is divided by the bone's
+        bone = attach_scale(m)
+        which = cal.get('os_attache_creation', {}).get('races', 'toutes')
         for r in members:
+            b = bone if (which == 'toutes' or (which == 'Horde' and faction == 'Horde')
+                         or (which == 'quatre' and 44 <= r['race'] <= 51)) else 1.0
             k = 1.0
             for _ in range(60):
-                t, pf, top = place(a, r, k)
+                t, pf, top = place(a, r, k * b)
                 k *= (r['top'] - r['feet']) / max(1e-6, top - pf)
-            t, pf, top = place(a, r, k)
-            by_race[(r['race'], r['sexe'])] = dict(scale=k, tilt=t, feet=pf, top=top, decor=name)
+            t, pf, top = place(a, r, k * b)
+            by_race[(r['race'], r['sexe'])] = dict(scale=k, tilt=t, feet=pf, top=top, decor=name, bone=b)
     return out_scenes, by_race
 
 
@@ -475,6 +482,9 @@ def main():
         aim = [v[x]['pieds'] + (v[x]['tete'] - v[x]['pieds']) * (1 - EYES) * v[x]['gap'] for x in (0, 1)]
         view = [(v[x]['tete'] - v[x]['pieds']) * FULL_VIEW * v[x]['gap'] for x in (0, 1)]
         d = [by_race[(rid, x)] for x in (0, 1)]
+        # the zoom's heights as the game shows them: through the attachment bone's scale
+        aim = [aim[x] * d[x].get('bone', 1.0) for x in (0, 1)]
+        view = [view[x] * d[x].get('bone', 1.0) for x in (0, 1)]
         out.append('        { %d, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff }, { %.4ff, %.4ff } },  // %s (%s): on screen %.3f-%.3f / %.3f-%.3f' % (
             rid, d[0]['scale'], d[1]['scale'], aim[0], aim[1], view[0], view[1], d[0]['tilt'], d[1]['tilt'], nom, d[0]['decor'], d[0]['feet'], d[0]['top'], d[1]['feet'], d[1]['top']))
     out += ['    };', '}', '']

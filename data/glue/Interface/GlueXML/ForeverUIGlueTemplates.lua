@@ -226,7 +226,9 @@ end
 -- 17 x 11, shifted (1, -1) when pressed, desaturated when disabled. When everything fits: no
 -- thumb, arrows disabled, or the whole bar hidden if bar.hideIfUnneeded (hideIfUnscrollable
 -- of ScrollBarMixin). In display units: bar:Configure(total, visible, position),
--- bar.onScroll(position); an arrow moves by bar.step.
+-- bar.onScroll(position); an arrow moves by bar.step. bar.whole: the position is a row index,
+-- rounded to a whole number (dragging the thumb gives fractions: the creation settings then
+-- read options[4.4], none, and showed empty rows; Maitre, 24/12/2026).
 function G.MinimalBar(parent, name)
 	local bar = CreateFrame("Frame", name, parent)
 	bar:SetWidth(8)
@@ -340,6 +342,7 @@ function G.MinimalBar(parent, name)
 	end
 
 	function bar:MoveTo(to)
+		if self.whole then to = math.floor(to + 0.5) end
 		to = math.max(0, math.min(to, maximum()))
 		if to == self.position then return end
 		self.position = to
@@ -350,6 +353,7 @@ function G.MinimalBar(parent, name)
 	function bar:Configure(total, visible, position)
 		self.total, self.visible = total, visible
 		self.position = math.max(0, math.min(position or 0, maximum()))
+		if self.whole then self.position = math.floor(self.position + 0.5) end
 		self:Reposition()
 	end
 
