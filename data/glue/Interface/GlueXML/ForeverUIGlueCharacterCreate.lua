@@ -94,6 +94,8 @@ local TEXT = {
 	ZOOM_OUT = L.GLUECHARACTERCREATE_ZOOM_OUT,
 	HIDE_EQUIPMENT = L.GLUECHARACTERCREATE_HIDE_EQUIPMENT,
 	SHOW_EQUIPMENT = L.GLUECHARACTERCREATE_SHOW_EQUIPMENT,
+	CHARACTER_FORM = L.GLUECHARACTERCREATE_CHARACTER_FORM,
+	FORM_VISAGE = L.GLUECHARACTERCREATE_FORM_VISAGE,
 }
 
 -- Opens GlueTooltip on owner with one anchor only. GlueTooltip_SetOwner adds its point to the ones
@@ -1497,7 +1499,7 @@ end
 -- Arriving at the customization page the character is shown without its equipment, the button
 -- lit; back on the races and classes page it is dressed again (Maitre, 24/12/2026 15:36). The
 -- extension keeps the choice through race, sex and class changes (OnDressNew).
-local function dressFor(page)
+function dressButton.forPage(page)
 	if ModernLook_SetDressed and look.open then
 		dressButton.undressed = not G.Truthy(ModernLook_SetDressed(page == 1 and 1 or 0))
 	else
@@ -1518,6 +1520,115 @@ dressButton:SetScript("OnEnter", function(self)
 	showTip(self, dressed() and TEXT.HIDE_EQUIPMENT or TEXT.SHOW_EQUIPMENT, "BOTTOMRIGHT", "TOPLEFT", 9, -9)
 end)
 dressButton:SetScript("OnLeave", function() GlueTooltip:Hide() end)
+
+-- The races of two forms (Maitre, 24/12/2026 15:36): CharCustomizeFrame.AlteredForms, two round
+-- buttons at the top right of the customization (79 x 79, TOPRIGHT -41,-37, 18 apart), the native
+-- form then the other, the one shown checked, tooltip CHARACTER_FORM with the form's race name.
+-- wxl-modern-char's ModernLook_Form() (forms, current, race of the model shown) and
+-- ModernLook_SetForm(1 or 2) show the other form; the race kept is the character's (a preview
+-- only). Hidden without these functions, for a race of one form, on a paid change and on the races
+-- page (SetMode: SetViewingAlteredForm(false)); wxl-forever-ui's ForeverUI_SetCreationForm gives the
+-- framing the race shown (its size and the zoom on the head).
+local forms = { buttons = {} }
+forms.row = CreateFrame("Frame", nil, character)
+forms.row:SetFrameLevel(character:GetFrameLevel() + 4)
+forms.row:SetWidth(79 * 2 + 18)
+forms.row:SetHeight(79)
+forms.row:SetPoint("TOPRIGHT", character, "TOPRIGHT", -41, -37)
+forms.row:Hide()
+-- forms, current, race shown: 1, 1, nil without the functions or the session
+function forms.read()
+	if not (ModernLook_Form and ModernLook_SetForm and look.open) or PAID_SERVICE_TYPE then
+		return 1, 1, nil
+	end
+	local n, current, race = ModernLook_Form()
+	return tonumber(n) or 1, tonumber(current) or 1, tonumber(race)
+end
+-- the framing follows the race shown (0: the character's own)
+function forms.frame(current, race)
+	if ForeverUI_SetCreationForm then
+		ForeverUI_SetCreationForm(current == 2 and race or 0)
+		-- the size is set with the facing: placed again at the same angle
+		SetCharacterCreateFacing(GetCharacterCreateFacing())
+	end
+end
+-- name and icon of form i of the race picked
+function forms.look(i)
+	local index = GetSelectedRace()
+	local t = { GetAvailableRaces() }
+	local file = string.upper(t[(index - 1) * 3 + 2] or "")
+	if i == 1 then
+		return t[(index - 1) * 3 + 1] or "", raceIcon("bouton", file)
+	end
+	if file == "WORGEN" then
+		for j = 2, #t, 3 do
+			if string.upper(t[j] or "") == "HUMAN" then
+				return t[j - 1] or "", ART .. "bouton-raceicon128-human-" .. sex()
+			end
+		end
+		return "", ART .. "bouton-raceicon128-human-" .. sex()
+	end
+	return TEXT.FORM_VISAGE or "", ART .. "bouton-raceicon128-dracthyrvisage-" .. sex()
+end
+function forms.update()
+	local n, current, race = forms.read()
+	local shown = n == 2 and state.mode == 2
+	G.SetShown(forms.row, shown)
+	if forms.current ~= (shown and current or 1) or forms.race ~= race then
+		forms.current, forms.race = shown and current or 1, race
+		if ForeverUI_SetCreationForm then ForeverUI_SetCreationForm(forms.current == 2 and race or 0) end
+	end
+	if not shown then
+		return
+	end
+	for i, b in ipairs(forms.buttons) do
+		local name, icon = forms.look(i)
+		b.name = name
+		applyFileIcon(b, icon, true)   -- flipTextures, as CharCustomizeAlteredFormButtonTemplate
+		b:State(i == current, true)
+	end
+end
+-- a click: that form, the list of its options from the top
+function forms.choose(i)
+	if not (ModernLook_SetForm and G.Truthy(ModernLook_SetForm(i))) then
+		forms.update()
+		return
+	end
+	local _, current, race = forms.read()
+	forms.current, forms.race = current, race
+	forms.frame(current, race)
+	if modern then
+		modern.offset, modern.anchor, modern.options = 0, nil, nil
+	end
+	refreshSettings()
+	forms.update()
+end
+-- back to the native form (the races page, the screen hidden): the extension redraws it only so
+function forms.reset()
+	if ModernLook_SetForm and look.open and forms.current == 2 then
+		ModernLook_SetForm(1)
+	end
+	forms.current, forms.race = 1, nil
+	if ForeverUI_SetCreationForm then
+		ForeverUI_SetCreationForm(0)
+	end
+	forms.row:Hide()
+end
+for i = 1, 2 do
+	local b = roundButton(forms.row, 79, 86, 116, 0.5)
+	b:SetPoint("TOPRIGHT", forms.row, "TOPRIGHT", (i - 2) * (79 + 18), 0)
+	b:SetScript("OnClick", function(self)
+		PlaySound("gsCharacterCreationClass")
+		if not self.selected then
+			forms.choose(i)
+		end
+	end)
+	b:SetScript("OnEnter", function(self)
+		showTip(self, string.format(TEXT.CHARACTER_FORM or "%s", self.name or ""), "TOPRIGHT", "BOTTOMLEFT", 0, -5)
+	end)
+	b:SetScript("OnLeave", function() GlueTooltip:Hide() end)
+	forms.buttons[i] = b
+end
 
 -- CharacterCustomizeOptions. Rows are 46 apart instead of camelot's 48 while the panel
 -- keeps camelot's height, leaving more room at the bottom
@@ -2477,6 +2588,7 @@ refreshSettings = function()
 		end
 		paintDropdown(row)
 	end
+	forms.update()
 end
 
 -- NameChoiceFrame
@@ -2819,7 +2931,10 @@ local function showMode(mode)
 		resetZoom()
 	end
 	if forward ~= mode then
-		dressFor(mode)
+		dressButton.forPage(mode)
+		if one then
+			forms.reset()
+		end
 	end
 	G.SetShown(CharacterCreateNameEdit, not one)
 	G.SetShown(randomName, ALLOW_RANDOM_NAME_BUTTON and true or false)
@@ -2832,6 +2947,7 @@ local function showMode(mode)
 		end
 		refreshSettings()
 	end
+	forms.update()
 	setNavText(backButton, BACK)
 	setNavText(forwardButton, one and TEXT.CUSTOMIZE or TEXT.FINISH)
 	if forward ~= mode then
@@ -2896,6 +3012,7 @@ end)
 -- The extension's session ends with the screen: after CreateCharacter, never before
 G.Hook(CharacterCreate, "OnHide", function()
 	closeMenu(false)
+	forms.reset()
 	closeLook()
 	resetZoom()
 end)

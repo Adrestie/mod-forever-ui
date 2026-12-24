@@ -138,5 +138,14 @@ namespace foreverui::framing
     bool ZoomView(const float* position, const Settings& settings, uint32_t race, uint32_t sex, float zoom,
                   float* eye, float* look);
     int __cdecl LuaSetZoom(void* L);
+    /// The form shown on the creation screen (Maitre, 24/12/2026 15:36: a button for the races of two
+    /// forms): the race of the model shown, as wxl-modern-char's ModernLook_Form gives it (1 for a
+    /// worgen's human form, 33 for a dracthyr's Visage; 0 or anything else: the character's own). The
+    /// creation structure keeps the character's race (22, 50, 51): the size and the zoom then follow
+    /// the race shown, a Visage in the table as 330 (Alliance, from 50) or 331 (Horde, from 51).
+    /// Lua: ForeverUI_SetCreationForm(race), called by the interface.
+    void SetForm(uint32_t race);
+    uint32_t ShownRace(uint32_t race);
+    int __cdecl LuaSetForm(void* L);
     const Settings& CurrentSettings();
 }

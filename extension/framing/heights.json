@@ -478,5 +478,37 @@
   "pieds": -0.01,
   "tete": 2.388,
   "sommet": 2.412
+ },
+ {
+  "race": 330,
+  "sexe": 0,
+  "nom": "DracthyrVisage",
+  "pieds": 0.0,
+  "tete": 2.03,
+  "sommet": 2.03
+ },
+ {
+  "race": 330,
+  "sexe": 1,
+  "nom": "DracthyrVisage",
+  "pieds": 0.0,
+  "tete": 1.88,
+  "sommet": 1.88
+ },
+ {
+  "race": 331,
+  "sexe": 0,
+  "nom": "DracthyrVisage",
+  "pieds": 0.0,
+  "tete": 2.03,
+  "sommet": 2.03
+ },
+ {
+  "race": 331,
+  "sexe": 1,
+  "nom": "DracthyrVisage",
+  "pieds": 0.0,
+  "tete": 1.88,
+  "sommet": 1.88
  }
 ]

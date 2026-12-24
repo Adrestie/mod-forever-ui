@@ -60,7 +60,8 @@ namespace
             || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaSet)
             || function == reinterpret_cast<uintptr_t>(&foreverui::settings::LuaSave)
             || (g_framing && (function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetZoom)
-                              || function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetDecor)));
+                              || function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetDecor)
+                              || function == reinterpret_cast<uintptr_t>(&foreverui::framing::LuaSetForm)));
     }
 
     void __cdecl OnValidate(uintptr_t function)
@@ -84,6 +85,7 @@ namespace
             {
                 reg("ForeverUI_SetCreationZoom", &foreverui::framing::LuaSetZoom);
                 reg("ForeverUI_SetDecor", &foreverui::framing::LuaSetDecor);
+                reg("ForeverUI_SetCreationForm", &foreverui::framing::LuaSetForm);
             }
         }
         else if (Names(toc, "FrameXML.toc"))

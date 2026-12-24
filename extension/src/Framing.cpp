@@ -382,11 +382,25 @@ namespace foreverui::framing
 
     namespace
     {
+        uint32_t g_form = 0;   ///< the race of the form shown (ForeverUI_SetCreationForm), 0: the character's
+    }
+
+    void SetForm(uint32_t race) { g_form = race; }
+
+    uint32_t ShownRace(uint32_t race)
+    {
+        if (g_form == 1 && race == 22) return 1;
+        if (g_form == 33 && (race == 50 || race == 51)) return race == 50 ? 330 : 331;
+        return race;
+    }
+
+    namespace
+    {
         bool CreationRaceSex(uint32_t* race, uint32_t* sex)
         {
             const uintptr_t creation = Read<uintptr_t>(kCreation);
             if (!creation) return false;
-            *race = Read<uint32_t>(creation + 0x18);
+            *race = ShownRace(Read<uint32_t>(creation + 0x18));
             *sex = Read<uint32_t>(creation + 0x1C);
             return true;
         }
@@ -398,6 +412,14 @@ namespace foreverui::framing
         using ToNumberFn = double(__cdecl*)(void*, int);
         if (reinterpret_cast<IsNumberFn>(0x0084DF20)(L, 1)) SetZoom(float(reinterpret_cast<ToNumberFn>(0x0084E030)(L, 1)));
         else SetZoom(0);
+        return 0;
+    }
+
+    int __cdecl LuaSetForm(void* L)
+    {
+        using IsNumberFn = int(__cdecl*)(void*, int);
+        using ToNumberFn = double(__cdecl*)(void*, int);
+        SetForm(reinterpret_cast<IsNumberFn>(0x0084DF20)(L, 1) ? uint32_t(reinterpret_cast<ToNumberFn>(0x0084E030)(L, 1)) : 0);
         return 0;
     }
 
@@ -420,11 +442,11 @@ namespace foreverui::framing
             const uintptr_t creation = Read<uintptr_t>(kCreation);
             if (!creation) return;
             void* model = Read<void*>(creation + 0x38);
-            const float scale = ScaleOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C));
+            const uint32_t race = ShownRace(Read<uint32_t>(creation + 0x18)), sex = Read<uint32_t>(creation + 0x1C);
+            const float scale = ScaleOf(race, sex);
             if (!model || !(scale > 0)) return;
             const float origin[3] = { 0, 0, 0 };
-            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing + g_turn,
-                scale * g_settings.SizeOf(Read<uint32_t>(creation + 0x18), Read<uint32_t>(creation + 0x1C)));
+            reinterpret_cast<TransformFn>(kModelTransform)(model, origin, facing + g_turn, scale * g_settings.SizeOf(race, sex));
         }
     }
 

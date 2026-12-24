@@ -181,7 +181,8 @@
   "Pandaren": "Human",
   "EarthenDwarf": "Human",
   "Harronir": "Human",
-  "Dracthyr": "Human"
+  "Dracthyr": "Human",
+  "DracthyrVisage": "Human"
  },
  "taille_ecran": {
   "note": "hauteur réelle voulue (pieds à 0,23, sommet 0,93-0,97) ; défaut 0,72 / 0,71 ; Haranir 0,68 et Dracthyr 0,63 : cheveux, cornes et ailes non mesurés (marge au-dessus, coordinateur 23/12/2026 17:48)",

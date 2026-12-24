@@ -312,7 +312,7 @@ namespace
         int known = 0;
         for (const Race& r : kRaces)
             for (uint32_t sex : { 0u, 1u }) { facingCase(r.id, sex, r.scale[sex]); ++known; }
-        Check(known == 60, "60 cases in the table (30 races, the four peoples 44 to 51 included)");
+        Check(known == 64, "64 cases in the table (30 races, the four peoples 44 to 51 included, and the Visage 330 and 331)");
         for (uint32_t race : { 0u, 12u, 21u, 32u, 33u, 43u, 53u, 99u, 0xFFFFFFFFu }) facingCase(race, 0, 0);
         for (uint32_t sex : { 2u, 3u, 0xFFFFFFFFu }) facingCase(1, sex, 0);
         *reinterpret_cast<uint8_t**>(creation + 0x38) = nullptr;   // no model: the original sets nothing, nor do we
@@ -750,6 +750,16 @@ namespace
         }
         // the zoom: 0 changes nothing (all the cases above ran at 0); at 100 the eye nears the
         // character's eyes but never closer than kNearest, and the view points at them
+        // the form shown (ForeverUI_SetCreationForm): a worgen's human form takes the human's row, a
+        // Visage 330 or 331 by camp; any other race or form keeps its own; 0 gives the character back
+        {
+            Check(ShownRace(22) == 22 && ShownRace(50) == 50, "form: none set, own race");
+            SetForm(1); Check(ShownRace(22) == 1 && ShownRace(50) == 50 && ShownRace(1) == 1, "form: worgen's human form");
+            SetForm(33); Check(ShownRace(50) == 330 && ShownRace(51) == 331 && ShownRace(22) == 22, "form: Visage by camp");
+            Check(ScaleOf(330, 0) > 0 && ScaleOf(331, 1) > 0 && ScaleOf(1, 0) > 0, "form: the table has the Visage and the human");
+            SetForm(7); Check(ShownRace(50) == 50 && ShownRace(22) == 22, "form: another race, own race");
+            SetForm(0); Check(ShownRace(51) == 51, "form: back to the character");
+        }
         {
             Check(Zoom() == 0, "zoom 0 at start");
             SetZoom(150); Check(Zoom() == 100, "zoom bounded to 100");
@@ -793,7 +803,7 @@ namespace
                                 }
                             }
                         }
-            Check(zoomed == creationScenes * 2 * 60, "zoom computed for every creation scene, scale, race and sex");
+            Check(zoomed == creationScenes * 2 * int(std::size(kRaces)) * 2, "zoom computed for every creation scene, scale, race and sex");
             printf("zoom 100: eye at %.2f to %.2f M2 units from the eyes\n", nearest, farthest);
             const float cam[3] = { kScenes[0].camera[0], kScenes[0].camera[1], kScenes[0].camera[2] + 1.0f };
             float eye[3], look[3];

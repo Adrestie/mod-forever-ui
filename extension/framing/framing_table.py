@@ -30,7 +30,10 @@ SCENE = dict(Human='Human', Orc='Orc', Dwarf='Dwarf', NightElf='NightElf', Scour
              KulTiran='Human')
 # the peoples of both factions, one file name for two races (Pandaren, EarthenDwarf, Harronir, Dracthyr: even
 # number Alliance, odd Horde; Midnight thread, 23/12/2026): their scene by race number, never by name
-SCENE_BY_RACE = {44: 'Human', 45: 'Orc', 46: 'Human', 47: 'Orc', 48: 'Human', 49: 'Orc', 50: 'Human', 51: 'Orc'}
+SCENE_BY_RACE = {44: 'Human', 45: 'Orc', 46: 'Human', 47: 'Orc', 48: 'Human', 49: 'Orc', 50: 'Human', 51: 'Orc',
+                 330: 'Human', 331: 'Orc'}
+# 330 / 331: the dracthyr's Visage (wxl-modern-char's race 33, ModernLook_Form) shown in place of race 50 / 51 on the
+# creation screen; the DLL looks it up so (ForeverUI_SetCreationForm). Heights: Midnight thread, 24/12/2026 (top 2.03 / 1.88)
 
 
 def scene(c, s):
@@ -282,7 +285,7 @@ def decors(c, cal, scenes, races):
         which = cal.get('os_attache_creation', {}).get('races', 'toutes')
         for r in members:
             b = bone if (which == 'toutes' or (which == 'Horde' and faction == 'Horde')
-                         or (which == 'quatre' and 44 <= r['race'] <= 51)) else 1.0
+                         or (which == 'quatre' and (44 <= r['race'] <= 51 or r['race'] in (330, 331)))) else 1.0
             # the gap (or the validated size) was seen in an old decor whose bone the game applied
             # too (UI_Human 0.97, UI_BloodElf 0.97, UI_Tauren 1.04, UI_Draenei 0.80, others 1.00)
             if b != 1.0:
