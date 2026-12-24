@@ -92,6 +92,7 @@ GuildChat.lua
 GuildInfo.lua
 GameMenu.lua
 Settings.lua
+Rendu.lua
 CustomizeUI.lua
 Bindings.lua
 Macros.lua
