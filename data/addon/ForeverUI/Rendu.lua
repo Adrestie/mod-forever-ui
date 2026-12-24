@@ -16,7 +16,7 @@ local L = ForeverUI.L
 local Settings = ForeverUI.Settings
 if not (VideoOptionsFrame and VideoOptionsFramePanelContainer) then return end
 
-local R = { exts = { "image", "fog", "couleurs" } }
+local R = { exts = { "image", "fog", "couleurs" }, comma = { frFR = true, deDE = true, esES = true, esMX = true, ruRU = true } }
 ForeverUI.Rendu = R
 
 -- Numbers kept in a table: Lua 5.1 allows at most 60 upvalues per function.
@@ -205,7 +205,10 @@ end
 local function valueText(e, v)
 	if e.cvar and v == 0 then return L.RENDER_NO_LIMIT end
 	if e.kind == TYPE_INT then return tostring(math.floor(v + 0.5)) end
-	return string.format("%.2f", v)
+	-- decimal comma where the language writes one (the client's own sliders show no decimals)
+	local text = string.format("%.2f", v)
+	if R.comma[GetLocale and GetLocale() or ""] then text = string.gsub(text, "%.", ",") end
+	return text
 end
 
 local readAll
